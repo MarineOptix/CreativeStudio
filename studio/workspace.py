@@ -78,7 +78,7 @@ def create(root, kind, body):
                              format=dict(width=720, height=1280, fps=25, duration=duration),
                              output=f"../../output/{code}.mp4", timeline=[scene], captions=[],
                              voiceover=dict(text=narration, status="pending" if narration else "silent")),
-            "generation.json": dict(job=code, model=MODEL_ID, common_block="Vertical 9:16.",
+            "generation.json": dict(job=code, preserve_takes=True, model=MODEL_ID, common_block="Vertical 9:16.",
                                     defaults=dict(resolution="720p", aspect_ratio="9:16", generate_audio=False),
                                     scenes=[dict(id="scene-01", duration=duration, prompt=prompt,
                                                  target="generated/{id}-{resolution}.mp4")])}

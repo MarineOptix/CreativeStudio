@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "studio"))
 
 import openrouter_video as ov
 import workspace
+import storyboard
 import key_store
 import prompt_studio
 import providers  # noqa: E402
@@ -35,7 +36,7 @@ DEFAULT_JOB = ROOT / "jobs" / "pilot-c-15s" / "job.json"
 
 JOB_PATH = DEFAULT_JOB
 OPERATION_LOCK = threading.Lock()
-PROMPT_LOCK = threading.Lock()
+PROMPT_LOCK = OPERATION_LOCK
 ALLOWED_MEDIA_ROOTS = (
     (ROOT / "output").resolve(),
     (ROOT / "jobs").resolve(),
@@ -137,6 +138,7 @@ def state_payload(selected=None) -> dict:
             })
     return {
         "job": job,
+        "storyboard": storyboard.inspect(selected, job, plan),
         "brand": brand,
         "flag_url": media_url(flag) if flag.exists() else "",
         "output": {
@@ -305,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -317,11 +319,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    self._json(201, workspace.create(ROOT, parsed.path.split("/")[-1], payload))
+                    if parsed.path == "/api/storyboard":
+                        self._json(200, storyboard.save(selected, payload))
+                    else:
+                        self._json(201, workspace.create(ROOT, parsed.path.split("/")[-1], payload))
                 elif parsed.path == "/api/write":
                     try:
                         self._json(200, prompt_studio.generate(payload))
@@ -402,6 +407,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 path = plan_path(selected)
                 plan = providers.video_plan(selected)
+                if storyboard.editable(load_json(selected), plan):
+                    if resolution != "720p" or payload.get("revision") != storyboard.revision(selected):
+                        raise ValueError("Для раскадровки обновите проект и выберите 720p")
                 scene = ov.find_scene(plan, scene_id)
                 defaults = plan.get("defaults", {})
                 request = ov.build_request(

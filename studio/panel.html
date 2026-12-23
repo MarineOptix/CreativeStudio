@@ -190,6 +190,18 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 .layout .notice,.scene-item,.card{overflow-wrap:anywhere}
 .rail nav{position:sticky;top:15px}
 
+.cut{display:grid;grid-template-columns:125px minmax(0,1fr);gap:16px;margin:12px 0;padding:16px;background:#0d1828;border:1px solid #293d57;border-radius:12px}
+.cut video,.cut .placeholder{width:100%;aspect-ratio:9/16;background:#14253b;border-radius:9px;object-fit:contain}
+.cut .placeholder{display:grid;place-items:center;color:#8bcdbf;font-size:30px}
+.cut .prompt-input{min-height:84px}
+.cut-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cut-tools .select{width:auto;max-width:100%}
+.cut-tools strong{margin-right:auto;color:#7ee6cf}
+#cuts fieldset{border:0;padding:0;min-width:0;margin:0}
+#cut-strip{display:flex;gap:3px;overflow:auto;margin:12px 0}
+#cut-strip span{background:#214b55;padding:9px;border-radius:5px;text-align:center;min-width:58px}
+#cut-strip span:nth-child(even){background:#264277}
+@media(max-width:640px){.cut{grid-template-columns:1fr}.cut video,.cut .placeholder{width:100px;margin:auto}}
 </style>
 </head>
 <body>
@@ -219,6 +231,23 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 <select id="project"></select><nav id="sections" aria-label="Разделы"></nav></div>
 <main class="layout">
   <h1 id="page-title">Обзор</h1>
+  <article class="card full" data-pages="board" id="cuts">
+    <div class="card-head"><h2 id="board-total">Сцены</h2><a href="#projects">Новый проект</a></div>
+    <p id="board-status" role="status" class="muted"></p>
+    <div id="cut-strip"></div>
+    <fieldset id="board-edit" hidden>
+      <p class="small muted">Для монтажа используйте 720p · 9:16. Повторная генерация добавляет дубль. Выберите его в списке и сохраните монтаж.</p>
+      <div id="cut-list"></div>
+      <button class="btn ghost" id="add-cut">+ Добавить сцену</button>
+      <h2 style="margin-top:24px">Озвучка всего ролика</h2>
+      <textarea class="prompt-input" id="board-text" rows="3" maxlength="4000" placeholder="Текст для новой озвучки"></textarea>
+      <div class="cut-tools"><select class="select" aria-label="Дубль озвучки" id="board-audio"></select><a href="#voice">Создать озвучку</a></div>
+      <audio id="board-player" controls hidden style="width:100%"></audio>
+      <p class="small muted">При сборке длинная запись обрезается по длительности ролика. Без выбранного WAV итоговое видео будет без звука.</p>
+      <div class="cut-tools"><button class="btn" id="save-cuts">Сохранить</button><button class="btn primary" id="render-cuts">Сохранить и собрать MP4</button><button class="btn ghost" id="reset-cuts">Загрузить с диска</button></div>
+      <p id="board-result" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+    </fieldset>
+  </article>
   <div data-pages="home" class="summary" id="summary"></div>
   <article class="card" data-pages="projects">
     <div class="card-head"><h2>Новый проект</h2><a href="#brands">Создать бренд</a></div>
@@ -729,6 +758,7 @@ async function providerAction(preview) {
     if (preview) {
       player.src = result.url;
       $('#refresh-media').click();
+      displayBoard(await api('/api/state'));
       player.hidden = false;
       message.textContent = 'Пробный WAV сохранён отдельно в папке audio';
     } else {
@@ -879,7 +909,7 @@ async function loadQuote(live = false) {
   }
 }
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', prompt:'AI Prompt Studio', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', prompt:'AI Prompt Studio', board:'Раскадровка', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -982,10 +1012,164 @@ for (const [selector, route] of [['#new-brand','brands'],['#new-job','jobs']]) {
     finally { setBusy(false); }
   };
 }
+let board, boardDirty = false, clipFiles = [], audioFiles = [];
+function changedBoard() {
+  boardDirty = true;
+  $('#board-status').textContent = 'Есть несохранённые изменения';
+  $('#board-result').textContent = '';
+}
+window.addEventListener('beforeunload', e => {
+  if (boardDirty) { e.preventDefault(); e.returnValue = ''; }
+});
+function updateStrip(rows) {
+  let total = 0;
+  const strip = $('#cut-strip');
+  strip.replaceChildren();
+  rows.forEach((row,i) => {
+    const tag = document.createElement('span');
+    tag.style.flex = row.duration;
+    tag.textContent = (i+1) + ' · ' + row.duration + ' с';
+    strip.append(tag);
+    const stamp = document.getElementById('stamp-' + i);
+    if (stamp) stamp.textContent = total + '–' + (total+row.duration) + ' с';
+    total += row.duration;
+  });
+  $('#board-total').textContent = 'Сцен: ' + rows.length + ' · ' + total + ' с';
+}
+function drawCuts() {
+  const box = $('#cut-list');
+  box.replaceChildren();
+  board.scenes.forEach((row,i) => {
+    const card = document.createElement('div');
+    card.className = 'cut';
+    card.innerHTML = '<div><video controls preload="metadata" playsinline></video><span class="placeholder"></span></div>' +
+      '<div style="min-width:0"><div class="cut-tools"><strong id="stamp-' + i + '"></strong><select class="select" aria-label="Секунды"></select>' +
+      '<button class="btn small" title="Переместить выше">↑</button><button class="btn small" title="Переместить ниже">↓</button><button class="btn small">Удалить</button></div>' +
+      '<textarea class="prompt-input" aria-label="Промпт сцены" rows="3" maxlength="20000" placeholder="Опишите действие и камеру"></textarea>' +
+      '<div class="cut-tools"><select class="select" aria-label="Дубль видео"></select><button class="btn small">К генерации</button></div></div>';
+    const [duration,take] = card.querySelectorAll('select');
+    const [up,down,remove,generate] = card.querySelectorAll('button');
+    const input = card.querySelector('textarea');
+    input.value = row.prompt;
+    input.oninput = () => { row.prompt = input.value; changedBoard(); };
+    for(let n=1;n<=15;n++) duration.add(new Option(n+' с',n));
+    duration.value = row.duration;
+    duration.onchange = () => { row.duration = Number(duration.value); changedBoard(); updateStrip(board.scenes); };
+    const move = j => {
+      board.scenes.splice(j,0,board.scenes.splice(i,1)[0]);
+      changedBoard(); drawCuts();
+    };
+    up.disabled = i === 0;
+    down.disabled = i === board.scenes.length-1;
+    up.onclick = () => move(i-1);
+    down.onclick = () => move(i+1);
+    remove.disabled = board.scenes.length === 1;
+    remove.onclick = () => {
+      if (!confirm('Убрать сцену из монтажа? Файлы останутся на диске.')) return;
+      board.scenes.splice(i,1); changedBoard(); drawCuts();
+    };
+    const video = card.querySelector('video'), empty = card.querySelector('.placeholder');
+    empty.textContent = String(i+1).padStart(2,'0');
+    take.add(new Option('Основной дубль', ''));
+    clipFiles.forEach(file => take.add(new Option(file.name,file.name)));
+    take.value = clipFiles.some(f=>f.name===row.take) ? row.take : '';
+    const preview = () => {
+      const file = clipFiles.find(f=>f.name === (row.take || row.id+'-720p.mp4'));
+      video.hidden = !file;
+      empty.hidden = !!file;
+      if (file) video.src = file.url;
+      else {video.pause();video.removeAttribute('src');}
+    };
+    preview();
+    take.onchange = () => {row.take = take.value;changedBoard();preview();};
+    generate.onclick = async () => {
+      if (busy) return;
+      if (boardDirty && !await saveBoard(false)) return;
+      currentPromptScene = board.scenes[i].id;
+      renderPromptEditor(currentPlan);
+      $('#gen-resolution').value = '720p';
+      $('#gen-confirm').checked = false;
+      updateGenerateState();
+      location.hash = 'video';
+      $('#prompt-text').scrollIntoView({block:'center'});
+    };
+    box.append(card);
+  });
+  updateStrip(board.scenes);
+}
+function displayBoard(data) {
+  clipFiles = data.generated.filter(f=>!/(480p|1080p)/.test(f.name));
+  audioFiles = data.takes;
+  if (!boardDirty) board = data.storyboard;
+  $('#board-edit').hidden = !board;
+  if (board) $('#gen-resolution').value = '720p';
+  for (const option of $('#gen-resolution').options) option.disabled = !!board && option.value !== '720p';
+  if (!board) {
+    $('#board-status').textContent = 'Готовый монтаж доступен для просмотра. Для редактирования создайте новый проект.';
+    updateStrip(data.timeline.map(x=>({duration:x.end-x.start})));
+    return;
+  }
+  if (!boardDirty) $('#board-status').textContent = 'Измените порядок сцен, промпты и дубли.';
+  $('#board-text').value = board.narration;
+  const select = $('#board-audio');
+  select.replaceChildren(new Option('Без озвучки',''));
+  for (const f of audioFiles) select.add(new Option(f.name,f.name));
+  select.value = board.audio;
+  const player = $('#board-player');
+  const listen = () => {
+    player.pause();
+    const file = audioFiles.find(f=>f.name===board.audio);
+    player.hidden = !file;
+    if(file) player.src = file.url;
+  };
+  listen();
+  select.onchange = () => {board.audio = select.value; changedBoard();listen();};
+  drawCuts();
+}
+$('#board-text').oninput = e => {board.narration = e.target.value;changedBoard();};
+$('#add-cut').onclick = () => {
+  if (board.scenes.length >= 30) return;
+  board.scenes.push({id:null,prompt:'',duration:5,take:''});
+  changedBoard();drawCuts();
+  $('#cut-list').lastElementChild.querySelector('textarea').focus();
+};
+async function saveBoard(render) {
+  if (busy || !board) return false;
+  if (promptDirty && !confirm('Несохранённые изменения в редакторе промпта будут сброшены. Продолжить?')) return false;
+  setBusy(true);
+  const msg = $('#board-result');
+  msg.textContent = 'Сохранение…';
+  try {
+    await api('/api/storyboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(board)});
+    boardDirty = false;
+    await loadState();
+    await loadQuote(false).catch(()=>{});
+    msg.textContent = 'Монтаж сохранён.';
+    if(render) {
+      msg.textContent = 'Монтаж сохранён. Сборка…';
+      const result = await api('/api/rebuild',{method:'POST'});
+      if(result.returncode) throw Error(result.output);
+      await loadState();
+      msg.textContent = 'MP4 собран и проверен.';
+      location.hash='home';
+    }
+    return true;
+  } catch(e) {msg.textContent = e.message;return false;}
+  finally {setBusy(false);}
+}
+$('#save-cuts').onclick = () => saveBoard(false);
+$('#render-cuts').onclick = () => saveBoard(true);
+$('#reset-cuts').onclick = async () => {
+  if(boardDirty && !confirm('Отменить несохранённые изменения?')) return;
+  boardDirty = false;
+  await loadState(); await loadQuote(false);
+  $('#board-result').textContent = '';
+};
 async function loadState() {
   const data = await api('/api/state');
   renderProviders(data);
   renderLibrary(data);
+  displayBoard(data);
   $('#from-scene').hidden = !data.plan;
   const project = $('#project');
   project.replaceChildren(...data.projects.map(id => new Option(id, id)));
@@ -1056,7 +1240,7 @@ async function loadState() {
 
 let busy = false;
 const actionIds = [
-  'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
@@ -1086,6 +1270,7 @@ async function runAction(path, label) {
 }
 
 async function savePrompt(clear) {
+  if (boardDirty) return alert('Сначала сохраните раскадровку');
   if (busy) return;
   const scene = currentScene();
   if (!scene) return;
@@ -1130,6 +1315,7 @@ $('#prompt-text').oninput = () => {
 };
 
 async function generateScene() {
+  if (boardDirty) return alert('Сначала сохраните раскадровку');
   if (busy) return;
   const scene = currentScene();
   if (!scene) return;
@@ -1148,7 +1334,7 @@ async function generateScene() {
     `Оценка: $${estimate.toFixed(2)}\n` +
     `Лимит: $${maxUsd.toFixed(2)}\n` +
     `Звук: ${scene.generate_audio ? 'нативный звук Grok' : 'без звука'}\n\n` +
-    'Ключ должен быть задан локально в .env.'
+    'Видео будет добавлено в материалы проекта.'
   );
   if (!confirmed) return;
   setBusy(true);
@@ -1159,6 +1345,7 @@ async function generateScene() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         scene: scene.id,
+        revision: board?.revision,
         prompt: $('#prompt-text').value.trim(),
         resolution,
         max_usd: maxUsd,
