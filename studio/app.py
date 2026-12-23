@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "studio"))
 import openrouter_video as ov
 import workspace
 import storyboard
+import director
 import key_store
 import prompt_studio
 import providers  # noqa: E402
@@ -307,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -319,11 +320,23 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/storyboard":
+                    if parsed.path == "/api/director":
+                        try:
+                            self._json(200, director.propose(payload))
+                        except RuntimeError as exc:
+                            self._json(502, {"error": str(exc)})
+                    elif parsed.path == "/api/director-project":
+                        times = director.timing(payload.get("duration"), payload.get("count"))
+                        draft = director.validate(payload.get("plan"), times)
+                        project = dict(id=payload.get("id"), name=payload.get("name"),
+                                       brand=load_json(selected)["brand"], duration=5,
+                                       prompt=draft["scenes"][0]["prompt"])
+                        self._json(201, workspace.create(ROOT, "jobs", project, proposal=draft))
+                    elif parsed.path == "/api/storyboard":
                         self._json(200, storyboard.save(selected, payload))
                     else:
                         self._json(201, workspace.create(ROOT, parsed.path.split("/")[-1], payload))

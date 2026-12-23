@@ -74,3 +74,11 @@ For panel-created draft projects open Раскадровка. Add up to 30 scene
 Supply vertical 720x1280 clips at least as long as their scenes. The renderer uses the start of each clip, discards clip audio and mixes one project-wide WAV, padding or trimming it to the timeline. Save narration before creating a preview in Озвучка. Choose the saved WAV in Раскадровка and use Сохранить и собрать MP4 to render and verify. Removing a scene retains its files.
 
 Legacy projects with custom timelines remain view-only in this editor and retain their prior render controls. If another tab changes the manifests, reload before editing again.
+
+## AI Director
+
+Choose AI Director, select an OpenRouter text model, and describe your audience, verified product facts and desired narration language. Set 1–8 scenes, each 1–15 seconds, with a maximum total of 60 seconds. The panel distributes seconds evenly and assigns the remainder to the first scenes.
+
+One confirmed text request produces an editable outline, English scene prompts and narration. The video estimate uses the bundled Grok 720p rates for one silent generation per scene. It excludes retries, voice synthesis and the text request. Actual text cost is shown separately when provided. An incomplete reply may still incur charges. The panel does not retry automatically.
+
+Transfer the prompts and narration into an editable draft after confirmation, then save in the storyboard. Alternatively create a separate project for the same brand, including script.txt. Existing projects and media stay intact. Neither path starts video or speech generation. Review product claims, timing and continuity before spending credits.

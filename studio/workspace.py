@@ -39,7 +39,7 @@ def brands(root):
     return manifests(root, "brands", "brand.json")
 
 
-def create(root, kind, body):
+def create(root, kind, body, *, proposal=None):
     code = slug(body, "id")
     name = field(body, "name", 100)
     parent = root / kind
@@ -90,5 +90,11 @@ def create(root, kind, body):
         stage.mkdir()
         for filename, data in files.items():
             (stage / filename).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        if proposal is not None:
+            import storyboard
+            path = stage / "job.json"
+            storyboard.save(path, dict(revision=storyboard.revision(path),
+                                       scenes=proposal["scenes"], narration=proposal["narration"]))
+            (stage / "script.txt").write_text(proposal["script"], encoding="utf-8")
         stage.rename(target)
     return {"id": code, "name": name}
