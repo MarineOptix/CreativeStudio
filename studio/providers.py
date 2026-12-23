@@ -13,7 +13,7 @@ OPTIONS = {
     "prompt": {"manual": "Вручную", "template": "Локальный шаблон сцены"},
     "speech": {"off": "Отключено", "gemini": "Gemini · " + speech.DEFAULT_MODEL,
                "openai": "OpenAI · " + backends.MODEL, "windows": "Windows · локально"},
-    "video": {"off": "Отключено", "openrouter": "OpenRouter · " + video.MODEL_ID},
+    "video": {"off": "Отключено", "openrouter": "OpenRouter · выбор по сценам"},
     "voice": {name: name for group in backends.VOICES.values() for name in group},
 }
 DEFAULTS = dict(prompt="manual", speech="gemini", video="openrouter", voice="Kore")

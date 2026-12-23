@@ -37,7 +37,7 @@ Select a project, choose providers and save. The panel stores validated IDs in j
 
 - Prompt editing is manual or assisted by a local scene template. Inserting a template replaces the editor text. Review before saving. These local editing modes do not call an LLM.
 - Speech previews use the project's voiceover.text. Each preview writes a separate audio/preview-*.wav and leaves the render track intact.
-- Video uses OpenRouter with the supported Grok plan or can be switched off. Quotes and submission require the matching model. Existing footage can still be rendered offline.
+- Video uses OpenRouter with a per-scene model or can be switched off. The root plan retains Grok as the default. Existing footage can still be rendered offline.
 
 These controls apply to the local panel. Standalone provider CLI tools retain their own options. New models require matching adapters and pricing support.
 
@@ -82,3 +82,11 @@ Choose AI Director, select an OpenRouter text model, and describe your audience,
 One confirmed text request produces an editable outline, English scene prompts and narration. The video estimate uses the bundled Grok 720p rates for one silent generation per scene. It excludes retries, voice synthesis and the text request. Actual text cost is shown separately when provided. An incomplete reply may still incur charges. The panel does not retry automatically.
 
 Transfer the prompts and narration into an editable draft after confirmation, then save in the storyboard. Alternatively create a separate project for the same brand, including script.txt. Existing projects and media stay intact. Neither path starts video or speech generation. Review product claims, timing and continuity before spending credits.
+
+## OpenRouter video models
+
+In Видео и монтаж select a scene, then compare the video models supplied by GET /api/v1/videos/models. The panel loads the catalog when opening the video tab, caches it for 15 minutes and supports manual refresh. Search by model name or ID, or filter to compatible models. The selected model is recorded on that scene in generation.json. Choosing a model does not submit a generation job.
+
+The table displays declared durations, aspect ratios, resolutions, audio and reference frame support, raw price keys, USD per second and estimated cost for the selected scene. The total uses each scene's own model for one take at the displayed resolution. The storyboard renderer targets 720p vertical clips. Other resolutions in the catalog describe model capabilities.
+
+Only recognized per-second pricing can be used. Token-based or unknown pricing and incompatible settings are unavailable for submission. When offline, the cached catalog or bundled Grok table is for comparison only in the panel. The panel fetches live prices before submitting and refuses if the estimate changes. Actual provider billing may differ. AI Director's initial estimate remains the Grok baseline until the plan is transferred and video models are chosen.

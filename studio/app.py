@@ -11,6 +11,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import math
+import video_catalog
 import json
 import mimetypes
 import os
@@ -74,29 +76,50 @@ def plan_path(selected) -> Path:
 
 def quote_payload(live: bool, selected) -> dict:
     plan = providers.video_plan(selected)
-    pricing, source = ov.pricing_for(live)
+    models, source, online = video_catalog.catalog(ov, live)
     defaults = plan.get("defaults", {})
-    resolutions: dict[str, dict] = {}
+    resolutions, comparisons = {}, {}
     for resolution in ov.RESOLUTIONS:
-        costs: dict[str, float] = {}
-        total = 0.0
+        costs, rows = {}, {}
         for scene in plan["scenes"]:
-            request = ov.build_request(
-                plan, scene, resolution,
-                defaults.get("aspect_ratio", "9:16"),
-                defaults.get("generate_audio", False),
-            )
-            cost, _, _ = ov.estimate(request, pricing)
-            costs[scene["id"]] = round(cost, 4)
-            total += cost
-        costs["total"] = round(total, 4)
-        resolutions[resolution] = costs
-    return {
-        "source": source,
-        "default": defaults.get("resolution", "720p"),
-        "scenes": [{"id": s["id"], "duration": s["duration"]} for s in plan["scenes"]],
-        "resolutions": resolutions,
-    }
+            request = ov.build_request(plan, scene, resolution, defaults.get("aspect_ratio", "9:16"),
+                                       defaults.get("generate_audio", False))
+            options = video_catalog.comparison(models, request)
+            rows[scene["id"]] = options
+            costs[scene["id"]] = options.get(request["model"], {}).get("cost")
+        costs["total"] = None if None in costs.values() else round(sum(costs.values()), 8)
+        resolutions[resolution], comparisons[resolution] = costs, rows
+    return dict(models=models, source=source, online=online, comparisons=comparisons,
+                default=defaults.get("resolution", "720p"), resolutions=resolutions,
+                scenes=[dict(id=s["id"], model=s.get("model", plan["model"]),
+                             duration=s["duration"]) for s in plan["scenes"]])
+
+
+def select_video_model(selected, payload):
+    plan = providers.video_plan(selected)
+    if payload.get("revision") != storyboard.revision(selected):
+        raise ValueError("Проект изменился. Обновите страницу.")
+    scene = next((s for s in plan["scenes"] if s["id"] == payload.get("scene")), None)
+    if not scene:
+        raise ValueError("Сцена не найдена")
+    defaults = plan.get("defaults", {})
+    resolution = payload.get("resolution")
+    if resolution not in ov.RESOLUTIONS or (storyboard.editable(load_json(selected), plan)
+                                             and resolution != "720p"):
+        raise ValueError("Выберите поддерживаемое разрешение")
+    model = payload.get("model")
+    models, _, _ = video_catalog.catalog(ov)
+    if not isinstance(model, str) or model not in models:
+        raise ValueError("Обновите каталог моделей")
+    request = ov.build_request(plan, scene, resolution, defaults.get("aspect_ratio", "9:16"),
+                               defaults.get("generate_audio", False))
+    video_catalog.quote(models[model], request)
+    scene["model"] = model
+    path = plan_path(selected)
+    tmp = path.with_suffix(".model.tmp")
+    tmp.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+    return {"model": model, "revision": storyboard.revision(selected)}
 
 
 def state_payload(selected=None) -> dict:
@@ -163,6 +186,7 @@ def state_payload(selected=None) -> dict:
         "captions": job.get("captions", []),
         "voiceover": job.get("voiceover"),
         "plan": plan,
+        "video_revision": storyboard.revision(selected) if plan else None,
         "providers": providers.describe(selected),
         "openrouter_configured": bool(os.environ.get("OPENROUTER_API_KEY")),
         "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
@@ -308,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -320,11 +344,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/director":
+                    if parsed.path == "/api/video-model":
+                        self._json(200, select_video_model(selected, payload))
+                    elif parsed.path == "/api/director":
                         try:
                             self._json(200, director.propose(payload))
                         except RuntimeError as exc:
@@ -415,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (TypeError, ValueError):
                     self._json(400, {"error": "max_usd должен быть числом"})
                     return
-                if max_usd <= 0:
+                if not math.isfinite(max_usd) or max_usd <= 0:
                     self._json(400, {"error": "max_usd должен быть больше нуля"})
                     return
                 path = plan_path(selected)
@@ -430,8 +456,12 @@ class Handler(BaseHTTPRequestHandler):
                     defaults.get("aspect_ratio", "9:16"),
                     bool(defaults.get("generate_audio", False)),
                 )
-                pricing, _ = ov.pricing_for(True)
-                estimate_usd, _, _ = ov.estimate(request, pricing)
+                if payload.get("model") != request["model"] or payload.get("revision") != storyboard.revision(selected):
+                    raise ValueError("Параметры сцены изменились. Обновите проект.")
+                models, _, _ = video_catalog.catalog(ov, refresh=True, strict=True)
+                _, estimate_usd = video_catalog.quote(models.get(request["model"]), request)
+                if payload.get("estimate") != estimate_usd:
+                    raise ValueError("Тариф изменился. Обновите цены и подтвердите заново.")
                 if max_usd + 1e-9 < estimate_usd:
                     self._json(400, {
                         "error": f"лимит ${max_usd:.2f} меньше оценки ${estimate_usd:.2f}"
@@ -441,7 +471,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = run_script(
                     "openrouter_video.py", "submit", str(path),
                     "--scene", scene_id, "--resolution", resolution,
-                    "--max-usd", f"{max_usd:.2f}", "--confirm",
+                    "--max-usd", str(min(max_usd, estimate_usd)), "--confirm",
                     timeout=1200,
                 )
                 self._json(200, result)
