@@ -5,14 +5,16 @@ from uuid import uuid4
 
 import openrouter_video as video
 import gemini_tts as speech
+import speech_backends as backends
 
 
 # Only expose models supported by the adapter and its pricing logic.
 OPTIONS = {
     "prompt": {"manual": "Вручную", "template": "Локальный шаблон сцены"},
-    "speech": {"off": "Отключено", "gemini": "Gemini · " + speech.DEFAULT_MODEL},
+    "speech": {"off": "Отключено", "gemini": "Gemini · " + speech.DEFAULT_MODEL,
+               "openai": "OpenAI · " + backends.MODEL, "windows": "Windows · локально"},
     "video": {"off": "Отключено", "openrouter": "OpenRouter · " + video.MODEL_ID},
-    "voice": {name: name for name in ("Kore", "Puck", "Aoede", "Charon")},
+    "voice": {name: name for group in backends.VOICES.values() for name in group},
 }
 DEFAULTS = dict(prompt="manual", speech="gemini", video="openrouter", voice="Kore")
 
@@ -23,6 +25,8 @@ def validate(settings):
     for stage, value in settings.items():
         if not isinstance(value, str) or value not in OPTIONS[stage]:
             raise ValueError(f"Unknown option for {stage}")
+    if settings["speech"] != "off" and settings["voice"] not in backends.VOICES[settings["speech"]]:
+        raise ValueError("Голос не поддерживается выбранным сервисом")
     return settings
 
 
@@ -42,8 +46,9 @@ def save(job, settings):
 
 
 def describe(job):
-    return {"options": OPTIONS, "settings": read(job),
-            "keys": {"openrouter": bool(os.getenv("OPENROUTER_API_KEY")),
+    return {"options": OPTIONS, "voices": backends.VOICES, "settings": read(job),
+            "keys": {"windows": os.name == "nt", "openai": bool(os.getenv("OPENAI_API_KEY")),
+                     "openrouter": bool(os.getenv("OPENROUTER_API_KEY")),
                      "gemini": bool(os.getenv("GEMINI_API_KEY"))}}
 
 
@@ -61,16 +66,20 @@ def video_plan(job):
 
 def preview(job, data, payload):
     config = read(job)
-    if config["speech"] != "gemini" or payload.get("confirm") is not True:
-        raise ValueError("Подтвердите пробную озвучку Gemini")
+    provider = config["speech"]
+    if provider == "off" or payload.get("provider", "gemini") != provider or payload.get("confirm") is not True:
+        raise ValueError("Подтвердите пробную озвучку")
     text = (data.get("voiceover") or {}).get("text", "").strip()
     if not text or payload.get("text") != text or payload.get("voice") != config["voice"]:
         raise ValueError("Проверьте текст и голос, затем обновите проект")
+    out = job.parent / "audio" / f"preview-{uuid4().hex}.wav"
+    out.parent.mkdir(exist_ok=True)
+    if provider != "gemini":
+        backends.render(provider, text, out, config["voice"])
+        return out
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise ValueError("Не задан GEMINI_API_KEY")
-    out = job.parent / "audio" / f"preview-{uuid4().hex}.wav"
-    out.parent.mkdir(exist_ok=True)
     speech.synthesize(text, out, model=speech.DEFAULT_MODEL, voice=config["voice"],
                       instruction="", key=key,
                       base_url=os.getenv("GEMINI_BASE_URL") or speech.DEFAULT_BASE)

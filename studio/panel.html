@@ -537,11 +537,22 @@ function renderProviders(data) {
     label.append(select);
     box.append(label);
   }
-  $('#provider-status').textContent = ['OpenRouter','Gemini'].map(name =>
+  const source = $('#provider-speech');
+  const voice = $('#provider-voice');
+  const updateVoices = () => {
+    const choices = data.providers.voices[source.value] || [settings.voice];
+    voice.replaceChildren(...choices.map(id => new Option(id === 'default' ? 'Системный голос' : id, id)));
+    if (choices.includes(settings.voice)) voice.value = settings.voice;
+    voice.parentElement.hidden = source.value === 'off';
+  };
+  source.onchange = updateVoices;
+  updateVoices();
+  $('#provider-status').textContent = ['OpenRouter','Gemini','OpenAI'].map(name =>
     name + (keys[name.toLowerCase()] ? ' · ключ задан' : ' · нет ключа')).join(' / ')
     + (data.plan ? '' : ' · У проекта нет плана видео');
   $('#save-settings').disabled = busy;
-  $('#speech-preview').hidden = !(narration && keys.gemini && settings.speech === 'gemini');
+  $('#speech-preview').hidden = !(narration && keys[settings.speech]);
+  $('#speech-preview').textContent = settings.speech === 'windows' ? 'Озвучить локально' : 'Пробная озвучка · платно';
   $('#use-template').hidden = settings.prompt !== 'template';
   box.onchange = () => {
     $('#provider-message').textContent = 'Для применения сохраните выбор';
@@ -552,14 +563,14 @@ function renderProviders(data) {
 async function providerAction(preview) {
   if (busy || !settings) return;
   const values = Object.fromEntries(Object.keys(settings).map(id => [id, $('#provider-' + id).value]));
-  if (preview && !confirm('Отправить текст в Gemini для платной озвучки? Стоимость зависит от тарифа. Голос ' + settings.voice + '\n\n' + narration)) return;
+  if (preview && settings.speech !== 'windows' && !confirm('Отправить текст в ' + settings.speech + ' для платной озвучки? Стоимость зависит от тарифа. Голос ' + settings.voice + '\n\n' + narration)) return;
   setBusy(true);
   const message = $('#provider-message');
   message.textContent = 'Выполняется…';
   try {
     const result = await api(preview ? '/api/speech-preview' : '/api/providers', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(preview ? {confirm:true, text:narration, voice:settings.voice} : values)
+      body:JSON.stringify(preview ? {confirm:true, provider:settings.speech, text:narration, voice:settings.voice} : values)
     });
     const player = $('#speech-player');
     if (preview) {
