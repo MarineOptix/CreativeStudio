@@ -90,3 +90,11 @@ In Видео и монтаж select a scene, then compare the video models supp
 The table displays declared durations, aspect ratios, resolutions, audio and reference frame support, raw price keys, USD per second and estimated cost for the selected scene. The total uses each scene's own model for one take at the displayed resolution. The storyboard renderer targets 720p vertical clips. Other resolutions in the catalog describe model capabilities.
 
 Only recognized per-second pricing can be used. Token-based or unknown pricing and incompatible settings are unavailable for submission. When offline, the cached catalog or bundled Grok table is for comparison only in the panel. The panel fetches live prices before submitting and refuses if the estimate changes. Actual provider billing may differ. AI Director's initial estimate remains the Grok baseline until the plan is transferred and video models are chosen.
+
+## Compare scripts and check narration
+
+Each confirmed AI Director request adds one editable variant. Use the variant selector or the comparison cards to switch between results. Edits and comparisons last until the page reloads. The text subtotal covers successful proposals with a reported cost in this tab. The speech estimate counts whitespace-separated words and starts at 135 words per minute. Adjust the pace for your narrator. This estimate is unreliable for languages without spaces between words.
+
+After recording, select a WAV in the storyboard. The panel measures the file, including silence, and marks the scene and offset where playback ends. If a clip extends past the video or cannot be measured, the panel asks before building. This is a timing check, not speech recognition. It does not change the audio file. Direct CLI builds still trim audio to the timeline.
+
+Run the additional interface logic checks with `node tests/panel_timing.js`.

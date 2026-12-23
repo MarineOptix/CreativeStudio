@@ -206,6 +206,15 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #director-cost{margin:0}
 #director-status,#director-result{overflow-wrap:anywhere}
 #pricing{overflow:auto}#pricing table{min-width:740px;width:100%}#pricing td{white-space:normal;vertical-align:top}#pricing td:first-child{max-width:250px;overflow-wrap:anywhere}#pricing summary{cursor:pointer;color:var(--yellow)}#pricing small{display:block;color:var(--muted)}#pricing tr.chosen{background:#193b40}#pricing code{white-space:pre-wrap;overflow-wrap:anywhere}#video-status{color:var(--yellow)}#video-scene{max-width:240px}
+#plan-history{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(290px,48%);overflow-x:auto;gap:12px;padding:8px 0}
+.plan-option{border:1px solid var(--line);border-radius:12px;padding:14px;background:#0d1828;overflow-wrap:anywhere}
+.plan-option.active{border-color:var(--yellow)}
+.plan-option p{white-space:pre-wrap}
+.plan-option summary{cursor:pointer;color:var(--yellow)}
+.time-warning{color:#ffb578}
+.time-fit{color:var(--ok)}
+#board-timing,#director-time,#saved-timing{margin:8px 0;overflow-wrap:anywhere}
+@media(max-width:680px){#plan-history{grid-auto-columns:94%}}
 </style>
 </head>
 <body>
@@ -252,12 +261,16 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
   </article>
   <article class="card" data-pages="director">
     <div class="card-head"><h2>План ролика</h2><span class="pill local">9:16 · 720p</span></div>
+    <div id="plan-switch" hidden class="cut-tools"><label>Вариант <select id="active-plan" class="select"></select></label>
+      <label>Темп <input class="select" type="number" min="60" max="240" value="135" id="speech-rate" style="width:82px"> слов/мин</label>
+      <a href="#plan-compare" id="compare-link">Сравнить ↓</a></div>
     <p id="director-empty" class="muted">Здесь появятся сценарий, промпты, текст озвучки и оценка стоимости видео.</p>
     <div class="form-grid" id="director-preview" hidden>
       <div id="director-cost" class="notice"></div>
       <label>Сценарий<textarea id="director-script" class="prompt-input" rows="3" maxlength="2000"></textarea></label>
       <div id="director-scenes" class="form-grid"></div>
       <label>Озвучка<textarea id="director-narration" class="prompt-input" rows="4" maxlength="1500"></textarea></label>
+      <div id="director-time" class="small"></div>
       <button id="director-apply" class="btn">В текущую раскадровку</button>
       <p class="muted small" id="director-hint"></p>
       <details><summary style="cursor:pointer;color:var(--yellow)">Создать отдельный проект</summary>
@@ -270,6 +283,11 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
       <p id="director-result" role="status"></p>
     </div>
   </article>
+  <article data-pages="director" class="card full" id="plan-compare" hidden>
+    <div class="card-head"><h2>Сравнение вариантов</h2><span id="writer-total" class="muted small"></span></div>
+    <p class="muted small">Правки сохраняются до перезагрузки вкладки. Длина речи по числу слов приблизительная. Точное время появится после создания WAV.</p>
+    <div id="plan-history"></div>
+  </article>
   <article class="card full" data-pages="board" id="cuts">
     <div class="card-head"><h2 id="board-total">Сцены</h2><a href="#projects">Новый проект</a></div>
     <p id="board-status" role="status" class="muted"></p>
@@ -281,6 +299,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
       <h2 style="margin-top:24px">Озвучка всего ролика</h2>
       <textarea class="prompt-input" id="board-text" rows="3" maxlength="4000" placeholder="Текст для новой озвучки"></textarea>
       <div class="cut-tools"><select class="select" aria-label="Дубль озвучки" id="board-audio"></select><a href="#voice">Создать озвучку</a></div>
+      <div id="board-timing" role="status"></div>
       <audio id="board-player" controls hidden style="width:100%"></audio>
       <p class="small muted">При сборке длинная запись обрезается по длительности ролика. Без выбранного WAV итоговое видео будет без звука.</p>
       <div class="cut-tools"><button class="btn" id="save-cuts">Сохранить</button><button class="btn primary" id="render-cuts">Сохранить и собрать MP4</button><button class="btn ghost" id="reset-cuts">Загрузить с диска</button></div>
@@ -425,6 +444,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <article data-pages="home video" class="card">
       <div class="card-head"><h2>Действия</h2></div>
       <div class="actions">
+        <div class="wide" id="saved-timing"></div>
         <button id="btn-rebuild" class="btn primary">Пересобрать локально</button>
         <button id="btn-check" class="btn">Проверить MP4</button>
         <button id="btn-endcard" class="btn">Эндкард + пересборка</button>
@@ -804,9 +824,10 @@ async function providerAction(preview) {
     if (preview) {
       player.src = result.url;
       $('#refresh-media').click();
-      displayBoard(await api('/api/state'));
+      const refreshed = await api('/api/state');
+      displayBoard(refreshed);
       player.hidden = false;
-      message.textContent = 'Пробный WAV сохранён отдельно в папке audio';
+      message.textContent = 'Пробный WAV сохранён отдельно. ' + wavTiming(result,refreshed.timeline.map(t=>t.end-t.start)).label;
     } else {
       player.pause();
       player.hidden = true;
@@ -1108,6 +1129,66 @@ for (const [selector, route] of [['#new-brand','brands'],['#new-job','jobs']]) {
   };
 }
 let proposal = null;
+const proposals = [];
+function speechEstimate(item) {
+  const seconds = item.scenes.reduce((n, s) => n+s.duration,0);
+  const words = item.narration.trim().split(/\s+/u).filter(Boolean).length;
+  const rate = Math.min(240,Math.max(60,Number($('#speech-rate').value) || 135));
+  const duration = words*60/rate;
+  return {over:duration>seconds, label:words+' слов · речь ≈ '+duration.toFixed(1)+' с / видео '+seconds+' с · '+
+    (duration>seconds?'сократить примерно на '+Math.ceil(words-seconds*rate/60)+' сл.':'запас ≈ '+(seconds-duration).toFixed(1)+' с')};
+}
+function timeLabel(el,item) {
+  const estimate = speechEstimate(item);
+  el.textContent = estimate.label;
+  el.className = estimate.over ? 'time-warning' : 'time-fit';
+}
+function captureProposal() {
+  if (!proposal) return;
+  proposal.script = $('#director-script').value;
+  proposal.narration = $('#director-narration').value;
+  $('#director-scenes').querySelectorAll('textarea').forEach((el,i)=>proposal.scenes[i].prompt=el.value);
+  timeLabel($('#director-time'),proposal);
+}
+function comparePlans() {
+  const list = $('#plan-history');
+  list.replaceChildren();
+  $('#plan-switch').hidden = false;
+  $('#plan-compare').hidden = proposals.length < 2;
+  $('#compare-link').hidden = proposals.length < 2;
+  $('#active-plan').replaceChildren(...proposals.map((p,i)=>new Option('№ '+(i+1)+' · '+p.model,i)));
+  $('#active-plan').value = proposals.indexOf(proposal);
+  const costs = proposals.filter(p=>Number.isFinite(p.cost));
+  $('#writer-total').textContent = 'Текст · ' + price(costs.length ? costs.reduce((n,p)=>n+p.cost,0) : null)
+    + (costs.length<proposals.length?' · часть цен неизвестна':'');
+  for(const [index,p] of proposals.entries()){
+    const item = document.createElement('section');
+    item.className = 'plan-option' + (p===proposal?' active':'');
+    const add = (tag,text) => {const node=document.createElement(tag);node.textContent=text;item.append(node);return node;};
+    add('strong','№ '+(index+1)+' · '+p.model);
+    add('p',p.scenes.length+' сцен · видео ≈ '+price(p.estimate)+' · текст '+price(p.cost));
+    timeLabel(add('p',''),p);
+    add('p',p.script);
+    add('strong','Озвучка');
+    add('p',p.narration);
+    const details=add('details','');
+    const head=document.createElement('summary');
+    head.textContent='Бриф и промпты';
+    details.append(head);
+    for(const text of [p.brief,...p.scenes.map((s,i)=>(i+1)+' · '+s.duration+' с · '+s.prompt)]){
+      const line=document.createElement('p');line.textContent=text;details.append(line);
+    }
+    const use=add('button',p===proposal?'Открыт':'Открыть вариант');
+    use.className='btn small';
+    use.disabled=p===proposal;
+    use.onclick=()=>{displayProposal(p);$('#plan-switch').scrollIntoView();};
+    list.append(item);
+  }
+}
+$('#active-plan').onchange=e=>displayProposal(proposals[Number(e.target.value)]);
+$('#compare-link').onclick=e=>{e.preventDefault();captureProposal();comparePlans();$('#plan-compare').scrollIntoView();};
+$('#director-preview').addEventListener('input',()=>{if(proposal){captureProposal();comparePlans();}});
+$('#speech-rate').oninput=()=>{if(proposal){captureProposal();comparePlans();}};
 $('#director-model').value = $('#writer-model').value;
 const directorStatus = $('#director-status');
 function directorTiming() {
@@ -1133,6 +1214,8 @@ $('#director-models').onclick = async () => {
   finally {setBusy(false);}
 };
 function displayProposal(p) {
+  captureProposal();
+  if (!proposals.includes(p)) proposals.push(p);
   proposal = p;
   $('#director-preview').hidden = false;
   $('#director-empty').hidden = true;
@@ -1160,6 +1243,8 @@ function displayProposal(p) {
     ? 'В текущий проект переносятся сцены и текст озвучки. При создании отдельного проекта также сохраняется сценарий.'
     : 'У этого проекта защищённый монтаж. Создайте отдельный проект для текущего бренда.';
   $('#director-result').textContent = '';
+  timeLabel($('#director-time'),p);
+  comparePlans();
 }
 $('#director-form').onsubmit = async e => {
   e.preventDefault();
@@ -1168,13 +1253,13 @@ $('#director-form').onsubmit = async e => {
   const model = $('#director-model').value.trim(), brief = $('#director-brief').value.trim();
   if (!keyConfigured) {directorStatus.textContent = 'Укажите ключ OpenRouter в настройках';return;}
   if (!confirm('Платный текстовый запрос OpenRouter · ' + model + ' · ' + timing.duration + ' с, сцен: ' +
-    timing.count + '. До 1600 выходных токенов. Новый план заменит предыдущий предпросмотр.\n\n' + brief)) return;
+    timing.count + '. До 1600 выходных токенов. Новый вариант добавится к предыдущим.\n\n' + brief)) return;
   setBusy(true);
   directorStatus.textContent = 'Подготовка сценария…';
   try {
     const p = await api('/api/director',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...timing,model,brief,confirm:true})});
-    displayProposal(p);
+    displayProposal({...p,brief});
     directorStatus.textContent = 'Проверьте факты, хронометраж и текст перед переносом.';
     if (window.innerWidth <= 1030) $('#director-preview').scrollIntoView({block:'start'});
   } catch(err) { directorStatus.textContent = err.message; }
@@ -1225,6 +1310,35 @@ function changedBoard() {
 window.addEventListener('beforeunload', e => {
   if (boardDirty) { e.preventDefault(); e.returnValue = ''; }
 });
+let savedTiming = null;
+function wavTiming(file, durations) {
+  if (!file) return null;
+  if (!Number.isFinite(file.seconds) || file.seconds <= 0) return {warning:true,label:'Не удалось измерить WAV. Проверьте запись перед сборкой.'};
+  const total = durations.reduce((sum,n)=>sum+n,0);
+  const delta = file.seconds-total;
+  const prefix = 'WAV '+file.seconds.toFixed(2)+' с / видео '+total.toFixed(2)+' с. ';
+  if (delta>0.0001) return {warning:true,label:prefix+'Будет обрезано '+delta.toFixed(2)+' с в конце записи.'};
+  if (Math.abs(delta)<=0.0001) return {warning:false,label:prefix+'Длительность совпадает.'};
+  let start=0;
+  for (const [i,length] of durations.entries()) {
+    if (file.seconds<=start+length) return {warning:false,label:prefix+'Конец записи в сцене '+(i+1)+
+      ' на '+(file.seconds-start).toFixed(2)+' с. До конца видео '+(-delta).toFixed(2)+' с без озвучки.'};
+    start+=length;
+  }
+}
+function writeTiming(id,timing) {
+  $(id).textContent=timing?.label || '';
+  $(id).className=(id==='#saved-timing'?'wide ':'')+'small '+(timing?.warning?'time-warning':'time-fit');
+}
+function boardTiming() {
+  const file=audioFiles.find(f=>f.name===board.audio);
+  const timing=wavTiming(file,board.scenes.map(s=>s.duration));
+  writeTiming('#board-timing',timing);
+  return timing;
+}
+function acceptTiming(timing) {
+  return !timing?.warning || confirm(timing.label+' Продолжить сборку?');
+}
 function updateStrip(rows) {
   let total = 0;
   const strip = $('#cut-strip');
@@ -1238,6 +1352,7 @@ function updateStrip(rows) {
     if (stamp) stamp.textContent = total + '–' + (total+row.duration) + ' с';
     total += row.duration;
   });
+  if(board) boardTiming();
   $('#board-total').textContent = 'Сцен: ' + rows.length + ' · ' + total + ' с';
 }
 function drawCuts() {
@@ -1318,7 +1433,7 @@ function displayBoard(data) {
   $('#board-text').value = board.narration;
   const select = $('#board-audio');
   select.replaceChildren(new Option('Без озвучки',''));
-  for (const f of audioFiles) select.add(new Option(f.name,f.name));
+  for (const f of audioFiles) select.add(new Option((f.seconds ? f.seconds.toFixed(2)+' с' : 'Время неизвестно')+' · '+f.name,f.name));
   select.value = board.audio;
   const player = $('#board-player');
   const listen = () => {
@@ -1328,7 +1443,7 @@ function displayBoard(data) {
     if(file) player.src = file.url;
   };
   listen();
-  select.onchange = () => {board.audio = select.value; changedBoard();listen();};
+  select.onchange = () => {board.audio = select.value; changedBoard();listen();boardTiming();};
   drawCuts();
 }
 $('#board-text').oninput = e => {board.narration = e.target.value;changedBoard();};
@@ -1340,6 +1455,7 @@ $('#add-cut').onclick = () => {
 };
 async function saveBoard(render) {
   if (busy || !board) return false;
+  if (render && !acceptTiming(boardTiming())) return false;
   if (promptDirty && !confirm('Несохранённые изменения в редакторе промпта будут сброшены. Продолжить?')) return false;
   setBusy(true);
   const msg = $('#board-result');
@@ -1401,6 +1517,9 @@ async function loadState() {
   statusPill.textContent = data.job.status === 'draft' ? 'DRAFT' : 'FINAL';
   statusPill.className = 'pill ' + (data.job.status === 'draft' ? 'draft' : 'ok');
 
+  savedTiming = wavTiming(data.takes.find(f=>'audio/'+f.name===data.voiceover?.file),
+    data.timeline.map(t=>t.end-t.start));
+  writeTiming('#saved-timing',savedTiming);
   const hasVoice = !!(data.voiceover?.file && !data.missing.includes(data.voiceover.file));
   const voicePill = $('#pill-voice');
   voicePill.textContent = hasVoice ? 'VOICE READY' : 'VOICE PENDING';
@@ -1460,7 +1579,7 @@ function setBusy(value) {
 }
 
 async function runAction(path, label) {
-  if (busy) return;
+  if (busy || (path !== '/api/check' && !acceptTiming(savedTiming))) return;
   setBusy(true);
   writeLog(`> ${label}\n…`);
   try {
