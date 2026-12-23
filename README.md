@@ -63,6 +63,14 @@ Priority is panel storage, then launch environment, then .env. Removing a panel 
 
 Open Бренды, enter the name and a unique lowercase folder ID, and choose a color. Then open Проекты, choose the brand and write a first scene prompt. Optional narration is for voice previews. No paid request is made when creating a brand or project.
 
-The starter template uses a single 5, 10 or 15 second vertical scene at 720x1280. Generate at 720p or put a matching clip at jobs/<id>/generated/scene-01-720p.mp4. Rebuild under Видео и монтаж. The initial render is silent. Review WAV previews in Медиатека. Final voice assignment and multiple scenes still require editing the manifest.
+The starter template uses a single 5, 10 or 15 second vertical scene at 720x1280. Generate at 720p or put a matching clip at jobs/<id>/generated/scene-01-720p.mp4. Rebuild under Видео и монтаж. The initial render is silent. Review WAV previews in Медиатека. Select the final WAV and edit multiple scenes under Раскадровка.
 
 Navigation between sections preserves unsaved fields within the page. Switching projects or reloading the browser clears draft variants. Created manifests are local files in brands/ and jobs/. Review them before committing to a public repository.
+
+## Storyboard
+
+For panel-created draft projects open Раскадровка. Add up to 30 scenes (1–15 seconds each), reorder them, and save the timeline. Each scene has an independent prompt and a video take. Use К генерации to open a scene in the video editor. Submitting a paid request still requires explicit confirmation. Subsequent 720p generations keep previous files. Choose the new take and save to use it.
+
+Supply vertical 720x1280 clips at least as long as their scenes. The renderer uses the start of each clip, discards clip audio and mixes one project-wide WAV, padding or trimming it to the timeline. Save narration before creating a preview in Озвучка. Choose the saved WAV in Раскадровка and use Сохранить и собрать MP4 to render and verify. Removing a scene retains its files.
+
+Legacy projects with custom timelines remain view-only in this editor and retain their prior render controls. If another tab changes the manifests, reload before editing again.

@@ -259,7 +259,11 @@ def target_for(plan: dict, plan_path: Path, scene: dict, resolution: str) -> Pat
     template = scene.get("target", "generated/{id}-{resolution}.mp4")
     target = template.format(id=scene["id"], resolution=resolution)
     path = Path(target)
-    return (plan_path.parent / path).resolve() if not path.is_absolute() else path
+    path = (plan_path.parent / path).resolve() if not path.is_absolute() else path
+    if (plan.get("preserve_takes") or scene["id"].startswith("scene-")) and path.exists():
+        from uuid import uuid4
+        path = path.with_name(f"{path.stem}-take-{uuid4().hex[:12]}{path.suffix}")
+    return path
 
 
 def now() -> str:
