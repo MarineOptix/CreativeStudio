@@ -59,7 +59,8 @@ p{margin:0}
 .muted{color:var(--muted)}
 .small{font-size:12px}
 .video-wrap{display:flex; justify-content:center; background:#020814; border-radius:14px; padding:12px; border:1px solid var(--line)}
-#preview,#generated-preview,#g4-final-preview,#g5-final-preview,#g6-final-preview{width:100%; max-width:380px; aspect-ratio:9/16; background:#000; border-radius:12px; object-fit:contain}
+#preview,#generated-preview{width:100%; max-width:380px; aspect-ratio:9/16; background:#000; border-radius:12px; object-fit:contain}
+[hidden]{display:none!important}
 .video-meta{display:flex; justify-content:space-between; gap:12px; margin-top:10px; font-size:12px}
 .notice{
   margin-top:14px; padding:10px 12px; border-radius:10px;
@@ -177,6 +178,8 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
 <main class="layout">
   <section class="column">
     <article class="card">
+      <label for="project">Проект</label>
+      <select id="project" style="width:100%;margin:8px 0 16px"></select>
       <div class="card-head">
         <div>
           <h2 id="job-title">Pilot C — Your next contract</h2>
@@ -191,10 +194,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
         <span id="output-meta" class="muted">Загрузка…</span>
         <a id="sheet-link" class="link small" target="_blank" rel="noreferrer">Контрольный лист</a>
       </div>
-      <div class="notice">
-        Черновик: исходники пока черновые, в кадре горит <b>DRAFT</b>.
-        Голос Gemini/Kore уже добавлен. Production и публикации не затрагиваются.
-      </div>
+      <div class="notice" id="inputs" style="white-space:pre-line;overflow-wrap:anywhere"></div>
     </article>
 
     <article class="card" id="generated-card" style="display:none">
@@ -215,103 +215,6 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       </div>
     </article>
 
-    <article class="card" id="g4-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g4 — Gemini/Kore + экран</h2>
-        <span id="g4-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g4-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g4-final-name" class="muted small"></span>
-        <a id="g4-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g5-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g5 — промо компании / Gemini</h2>
-        <span id="g5-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g5-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g5-final-name" class="muted small"></span>
-        <a id="g5-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g6-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g6 — вирусный POV / Gemini</h2>
-        <span id="g6-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g6-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g6-final-name" class="muted small"></span>
-        <a id="g6-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g7-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g7 — B2B флот / Gemini</h2>
-        <span id="g7-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g7-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g7-final-name" class="muted small"></span>
-        <a id="g7-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g8-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g8 — B2B проверка / Gemini</h2>
-        <span id="g8-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g8-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g8-final-name" class="muted small"></span>
-        <a id="g8-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g9-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g9 — B2B офис / Gemini</h2>
-        <span id="g9-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g9-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g9-final-name" class="muted small"></span>
-        <a id="g9-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
-
-    <article class="card" id="g10-final-card" style="display:none">
-      <div class="card-head">
-        <h2>Финальный g10 — B2B офис / Gemini</h2>
-        <span id="g10-final-meta" class="muted small"></span>
-      </div>
-      <div class="video-wrap">
-        <video id="g10-final-preview" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="video-meta">
-        <span id="g10-final-name" class="muted small"></span>
-        <a id="g10-final-download" class="link small" download>Скачать</a>
-      </div>
-    </article>
 
     <article class="card">
       <div class="card-head">
@@ -339,15 +242,9 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
         <button id="btn-check" class="btn">Проверить MP4</button>
         <button id="btn-endcard" class="btn">Эндкард + пересборка</button>
         <button id="btn-refresh" class="btn ghost">Обновить</button>
-        <button id="btn-build-g4" class="btn wide">Собрать финал g4: субтитры + экран</button>
-        <button id="btn-build-g5" class="btn wide">Собрать финал g5: субтитры + экран</button>
-        <button id="btn-build-g6" class="btn wide">Собрать финал g6: субтитры + экран</button>
-        <button id="btn-build-g7" class="btn wide">Собрать финал g7: B2B флот + голос</button>
-        <button id="btn-build-g8" class="btn wide">Собрать финал g8: B2B проверка + голос</button>
-        <button id="btn-build-g9" class="btn wide">Собрать финал g9: B2B офис + голос</button>
-        <button id="btn-build-g10" class="btn wide">Собрать финал g10: B2B вирусный + голос</button>
+
       </div>
-      <pre id="log" class="log">Готово. Платные API из панели не вызываются.</pre>
+      <pre id="log" class="log">Готово к работе.</pre>
     </article>
 
     <article class="card">
@@ -434,7 +331,10 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
 }[ch]));
 
 async function api(path, options = {}) {
-  const response = await fetch(path, { cache: 'no-store', ...options });
+  const url = new URL(path, location.href);
+  const query = new URLSearchParams(location.search);
+  if (query.has('job')) url.searchParams.set('job', query.get('job'));
+  const response = await fetch(url, { cache: 'no-store', ...options });
   const text = await response.text();
   let data;
   try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
@@ -508,173 +408,6 @@ function renderGenerated(data) {
   document.getElementById('generated-download').href = item.url;
 }
 
-function renderG4Final(data) {
-  const info = data.g4_final || {};
-  const card = document.getElementById('g4-final-card');
-  const video = document.getElementById('g4-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g4-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g4-final-name').textContent = 'g4-promotion-10s.mp4';
-  document.getElementById('g4-final-download').href = info.url;
-}
-
-function renderG5Final(data) {
-  const info = data.g5_final || {};
-  const card = document.getElementById('g5-final-card');
-  const video = document.getElementById('g5-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g5-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g5-final-name').textContent = 'g5-company-promo-10s.mp4';
-  document.getElementById('g5-final-download').href = info.url;
-}
-
-function renderG6Final(data) {
-  const info = data.g6_final || {};
-  const card = document.getElementById('g6-final-card');
-  const video = document.getElementById('g6-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g6-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g6-final-name').textContent = 'g6-viral-promotion-10s.mp4';
-  document.getElementById('g6-final-download').href = info.url;
-}
-
-function renderG7Final(data) {
-  const info = data.g7_final || {};
-  const card = document.getElementById('g7-final-card');
-  const video = document.getElementById('g7-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g7-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g7-final-name').textContent = 'g7-company-fleet-15s.mp4';
-  document.getElementById('g7-final-download').href = info.url;
-}
-
-function renderG8Final(data) {
-  const info = data.g8_final || {};
-  const card = document.getElementById('g8-final-card');
-  const video = document.getElementById('g8-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g8-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g8-final-name').textContent = 'g8-company-check-10s.mp4';
-  document.getElementById('g8-final-download').href = info.url;
-}
-
-function renderG9Final(data) {
-  const info = data.g9_final || {};
-  const card = document.getElementById('g9-final-card');
-  const video = document.getElementById('g9-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g9-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g9-final-name').textContent = 'g9-company-office-10s.mp4';
-  document.getElementById('g9-final-download').href = info.url;
-}
-
-function renderG10Final(data) {
-  const info = data.g10_final || {};
-  const card = document.getElementById('g10-final-card');
-  const video = document.getElementById('g10-final-preview');
-  if (!info.exists) {
-    card.style.display = 'none';
-    video.removeAttribute('src');
-    video.dataset.src = '';
-    video.load();
-    return;
-  }
-  card.style.display = '';
-  const source = info.url + '?v=' + info.mtime_ns;
-  if (video.dataset.src !== source) {
-    video.dataset.src = source;
-    video.src = source;
-    video.load();
-  }
-  document.getElementById('g10-final-meta').textContent =
-    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
-  document.getElementById('g10-final-name').textContent = 'g10-company-viral-10s.mp4';
-  document.getElementById('g10-final-download').href = info.url;
-}
 
 function renderLedger(ledger) {
   if (!ledger || !ledger.length) {
@@ -803,6 +536,7 @@ function renderPricing(data) {
 }
 
 async function loadQuote(live = false) {
+  if (!currentPlan) return;
   try {
     const data = await api('/api/quote?live=' + (live ? '1' : '0'));
     currentQuote = data;
@@ -817,7 +551,18 @@ async function loadQuote(live = false) {
 
 async function loadState() {
   const data = await api('/api/state');
-  document.title = `${data.brand.name} · Creative Studio`;
+  const project = $('#project');
+  project.replaceChildren(...data.projects.map(id => new Option(id, id)));
+  project.value = data.selected;
+  project.onchange = () => { location.search = new URLSearchParams({job: project.value}); };
+  $('#inputs').textContent = data.missing.length
+    ? 'Не хватает файлов для сборки (' + data.missing.length + ')\n' + data.missing.join('\n')
+    : 'Все исходники на месте';
+  $('#btn-endcard').hidden = !data.job.endcard_variant;
+  for (const id of ['pricing','prompt-scene','gen-resolution']) {
+    document.getElementById(id).closest('article').hidden = !data.plan;
+  }
+  document.title = data.job.title + ' · Creative Studio';
   $('#brand-name').textContent = data.brand.name;
   const flag = $('#brand-flag');
   if (data.flag_url) { flag.src = data.flag_url; flag.style.display = ''; }
@@ -830,7 +575,7 @@ async function loadState() {
   statusPill.textContent = data.job.status === 'draft' ? 'DRAFT' : 'FINAL';
   statusPill.className = 'pill ' + (data.job.status === 'draft' ? 'draft' : 'ok');
 
-  const hasVoice = !!(data.voiceover && data.voiceover.file);
+  const hasVoice = !!(data.voiceover?.file && !data.missing.includes(data.voiceover.file));
   const voicePill = $('#pill-voice');
   voicePill.textContent = hasVoice ? 'VOICE READY' : 'VOICE PENDING';
   voicePill.className = 'pill ' + (hasVoice ? 'ok' : 'voice');
@@ -863,13 +608,7 @@ async function loadState() {
   document.getElementById('gemini-state').textContent =
     data.gemini_configured ? 'задан' : 'не задан';
   renderGenerated(data);
-  renderG4Final(data);
-  renderG5Final(data);
-  renderG6Final(data);
-  renderG7Final(data);
-  renderG8Final(data);
-  renderG9Final(data);
-  renderG10Final(data);
+
   renderTimeline(data);
   renderCaptions(data);
   renderLedger(data.ledger);
@@ -880,7 +619,7 @@ async function loadState() {
 let busy = false;
 const actionIds = [
   'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
-  'btn-build-g4', 'btn-build-g5', 'btn-build-g6', 'btn-build-g7', 'btn-build-g8', 'btn-build-g9', 'btn-build-g10', 'btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
+  'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
 function setBusy(value) {
   busy = value;
@@ -1016,16 +755,10 @@ $('#btn-copy-prompt').onclick = async () => {
   }
 };
 
-$('#btn-rebuild').onclick = () => runAction('/api/rebuild', 'python studio\\build.py jobs\\pilot-c-15s\\job.json');
-$('#btn-check').onclick = () => runAction('/api/check', 'python studio\\check.py jobs\\pilot-c-15s\\job.json');
+$('#btn-rebuild').onclick = () => runAction('/api/rebuild', 'Сборка и проверка MP4');
+$('#btn-check').onclick = () => runAction('/api/check', 'Проверка MP4');
 $('#btn-endcard').onclick = () => runAction('/api/endcard', 'python studio\\make_endcard.py + build.py');
-$('#btn-build-g4').onclick = () => runAction('/api/build-g4', 'python studio\\build.py jobs\\g4-promotion\\job.json');
-$('#btn-build-g5').onclick = () => runAction('/api/build-g5', 'python studio\\build.py jobs\\g5-promo\\job.json');
-$('#btn-build-g6').onclick = () => runAction('/api/build-g6', 'python studio\\build.py jobs\\g6-viral\\job.json');
-$('#btn-build-g7').onclick = () => runAction('/api/build-g7', 'python studio\\build.py jobs\\g7-company-fleet\\job.json');
-$('#btn-build-g8').onclick = () => runAction('/api/build-g8', 'python studio\\build.py jobs\\g8-company-check\\job.json');
-$('#btn-build-g9').onclick = () => runAction('/api/build-g9', 'python studio\\build.py jobs\\g9-company-office\\job.json');
-$('#btn-build-g10').onclick = () => runAction('/api/build-g10', 'python studio\\build.py jobs\\g10-company-viral\\job.json');
+
 
 $('#btn-refresh').onclick = async () => {
   if (busy) return;
@@ -1054,10 +787,7 @@ $('#btn-live-prices').onclick = async () => {
   }
 };
 
-Promise.all([
-  loadState(),
-  loadQuote(false).catch(() => {})
-]).catch((error) => writeLog('ОШИБКА: ' + error.message));
+loadState().then(() => loadQuote(false)).catch(error => writeLog('Ошибка: ' + error.message));
 </script>
 </body>
 </html>

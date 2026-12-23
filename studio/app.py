@@ -2,8 +2,7 @@
 """Local browser panel for MarineOptix Creative Studio.
 
 Loopback only. It shows the job, plays the built MP4, runs the local
-build/check/endcard scripts, and quotes OpenRouter prices. It never submits a
-paid generation and never reads the API key value.
+build/check/endcard scripts, and quotes OpenRouter prices. Paid generation requires confirmation and a spending limit.
 
 Usage:
     python studio/app.py --port 8765
@@ -29,13 +28,7 @@ sys.path.insert(0, str(ROOT / "studio"))
 import openrouter_video as ov  # noqa: E402
 
 DEFAULT_JOB = ROOT / "jobs" / "pilot-c-15s" / "job.json"
-G4_JOB = ROOT / "jobs" / "g4-promotion" / "job.json"
-G5_JOB = ROOT / "jobs" / "g5-promo" / "job.json"
-G6_JOB = ROOT / "jobs" / "g6-viral" / "job.json"
-G7_JOB = ROOT / "jobs" / "g7-company-fleet" / "job.json"
-G8_JOB = ROOT / "jobs" / "g8-company-check" / "job.json"
-G9_JOB = ROOT / "jobs" / "g9-company-office" / "job.json"
-G10_JOB = ROOT / "jobs" / "g10-company-viral" / "job.json"
+
 JOB_PATH = DEFAULT_JOB
 OPERATION_LOCK = threading.Lock()
 PROMPT_LOCK = threading.Lock()
@@ -56,12 +49,25 @@ def media_url(path: Path) -> str:
     return "/media/" + urllib.parse.quote(relative)
 
 
-def plan_path() -> Path:
-    return JOB_PATH.parent / "generation.json"
+def catalog():
+    root = ROOT / "jobs"
+    return {p.parent.name: p for p in sorted(root.glob("*/job.json"))
+            if p.is_file() and p.resolve().is_relative_to(root.resolve())}
 
 
-def quote_payload(live: bool) -> dict:
-    path = plan_path()
+def missing_inputs(path, job):
+    sources = [item["source"] for group in ("timeline", "overlays")
+               for item in job.get(group, []) if item.get("source")]
+    sources.append((job.get("voiceover") or {}).get("file"))
+    return [s for s in dict.fromkeys(sources) if s and not (path.parent / s).is_file()]
+
+
+def plan_path(selected) -> Path:
+    return selected.parent / "generation.json"
+
+
+def quote_payload(live: bool, selected) -> dict:
+    path = plan_path(selected)
     plan = ov.load_plan(path)
     pricing, source = ov.pricing_for(live)
     defaults = plan.get("defaults", {})
@@ -88,22 +94,23 @@ def quote_payload(live: bool) -> dict:
     }
 
 
-def state_payload() -> dict:
+def state_payload(selected=None) -> dict:
+    selected = selected or JOB_PATH
     ov.load_local_env()
-    job = load_json(JOB_PATH)
+    job = load_json(selected)
     brand_dir = ROOT / "brands" / job["brand"]
     brand = load_json(brand_dir / "brand.json")
-    output = (JOB_PATH.parent / job["output"]).resolve()
+    output = (selected.parent / job["output"]).resolve()
     sheet = output.with_name(output.stem + "-sheet.jpg")
     flag = (brand_dir / brand["assets"]["flag_3x2"]).resolve()
-    plan_file = plan_path()
+    plan_file = plan_path(selected)
     plan = ov.load_plan(plan_file) if plan_file.exists() else None
     if plan:
         for scene in plan["scenes"]:
             scene["display_prompt"] = ov.full_prompt(plan, scene)
             scene["has_override"] = bool((scene.get("prompt_override") or "").strip())
     ledger: list[dict] = []
-    ledger_file = JOB_PATH.parent / "generation-log" / "ledger.jsonl"
+    ledger_file = selected.parent / "generation-log" / "ledger.jsonl"
     if ledger_file.exists():
         for line in ledger_file.read_text(encoding="utf-8").splitlines():
             try:
@@ -111,22 +118,9 @@ def state_payload() -> dict:
             except json.JSONDecodeError:
                 continue
     output_exists = output.exists()
-    g4_final = (ROOT / "output" / "g4-promotion-10s.mp4").resolve()
-    g4_final_exists = g4_final.exists()
-    g5_final = (ROOT / "output" / "g5-company-promo-10s.mp4").resolve()
-    g5_final_exists = g5_final.exists()
-    g6_final = (ROOT / "output" / "g6-viral-promotion-10s.mp4").resolve()
-    g6_final_exists = g6_final.exists()
-    g7_final = (ROOT / "output" / "g7-company-fleet-15s.mp4").resolve()
-    g7_final_exists = g7_final.exists()
-    g8_final = (ROOT / "output" / "g8-company-check-10s.mp4").resolve()
-    g8_final_exists = g8_final.exists()
-    g9_final = (ROOT / "output" / "g9-company-office-10s.mp4").resolve()
-    g9_final_exists = g9_final.exists()
-    g10_final = (ROOT / "output" / "g10-company-viral-10s.mp4").resolve()
-    g10_final_exists = g10_final.exists()
+
     generated = []
-    generated_dir = JOB_PATH.parent / "generated"
+    generated_dir = selected.parent / "generated"
     if generated_dir.exists():
         for item in sorted(generated_dir.glob("*.mp4"),
                            key=lambda p: p.stat().st_mtime_ns, reverse=True):
@@ -151,62 +145,9 @@ def state_payload() -> dict:
             "mtime_ns": output.stat().st_mtime_ns if output_exists else 0,
         },
         "generated": generated,
-        "g4_final": {
-            "exists": g4_final_exists,
-            "url": media_url(g4_final) if g4_final_exists else "",
-            "size_bytes": g4_final.stat().st_size if g4_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g4_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g4_final_exists else None),
-            "mtime_ns": g4_final.stat().st_mtime_ns if g4_final_exists else 0,
-        },
-        "g5_final": {
-            "exists": g5_final_exists,
-            "url": media_url(g5_final) if g5_final_exists else "",
-            "size_bytes": g5_final.stat().st_size if g5_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g5_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g5_final_exists else None),
-            "mtime_ns": g5_final.stat().st_mtime_ns if g5_final_exists else 0,
-        },
-        "g6_final": {
-            "exists": g6_final_exists,
-            "url": media_url(g6_final) if g6_final_exists else "",
-            "size_bytes": g6_final.stat().st_size if g6_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g6_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g6_final_exists else None),
-            "mtime_ns": g6_final.stat().st_mtime_ns if g6_final_exists else 0,
-        },
-        "g7_final": {
-            "exists": g7_final_exists,
-            "url": media_url(g7_final) if g7_final_exists else "",
-            "size_bytes": g7_final.stat().st_size if g7_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g7_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g7_final_exists else None),
-            "mtime_ns": g7_final.stat().st_mtime_ns if g7_final_exists else 0,
-        },
-        "g8_final": {
-            "exists": g8_final_exists,
-            "url": media_url(g8_final) if g8_final_exists else "",
-            "size_bytes": g8_final.stat().st_size if g8_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g8_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g8_final_exists else None),
-            "mtime_ns": g8_final.stat().st_mtime_ns if g8_final_exists else 0,
-        },
-        "g9_final": {
-            "exists": g9_final_exists,
-            "url": media_url(g9_final) if g9_final_exists else "",
-            "size_bytes": g9_final.stat().st_size if g9_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g9_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g9_final_exists else None),
-            "mtime_ns": g9_final.stat().st_mtime_ns if g9_final_exists else 0,
-        },
-        "g10_final": {
-            "exists": g10_final_exists,
-            "url": media_url(g10_final) if g10_final_exists else "",
-            "size_bytes": g10_final.stat().st_size if g10_final_exists else 0,
-            "mtime": (datetime.fromtimestamp(g10_final.stat().st_mtime)
-                      .isoformat(timespec="seconds") if g10_final_exists else None),
-            "mtime_ns": g10_final.stat().st_mtime_ns if g10_final_exists else 0,
-        },
+        "projects": list(catalog()),
+        "selected": selected.parent.name,
+        "missing": missing_inputs(selected, job),
         "sheet_url": media_url(sheet) if sheet.exists() else "",
         "timeline": job.get("timeline", []),
         "captions": job.get("captions", []),
@@ -258,15 +199,28 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    "application/json; charset=utf-8")
 
-    def do_GET(self) -> None:  # noqa: N802
+    def select_job(self, parsed):
+        query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+        if "job" not in query:
+            return JOB_PATH
+        selected = catalog().get(query["job"][0])
+        if selected is None:
+            self._json(404, {"error": "Unknown project"})
+        return selected
+
+    def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            selected = self.select_job(parsed)
+            if selected is None:
+                return
         if parsed.path in ("/", "/index.html"):
             html = (ROOT / "studio" / "panel.html").read_text(encoding="utf-8")
             self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
             return
         if parsed.path == "/api/state":
             try:
-                self._json(200, state_payload())
+                self._json(200, state_payload(selected))
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
@@ -274,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
             query = urllib.parse.parse_qs(parsed.query)
             live = query.get("live", ["0"])[0] in ("1", "true", "yes")
             try:
-                self._json(200, quote_payload(live))
+                self._json(200, quote_payload(live, selected))
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
@@ -300,6 +254,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
+        selected = self.select_job(parsed)
+        if selected is None:
+            return
         if parsed.path == "/api/prompt":
             if not PROMPT_LOCK.acquire(blocking=False):
                 self._json(409, {"error": "another prompt save is already running"})
@@ -314,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(prompt) > 20000:
                     self._json(400, {"error": "prompt is too long (max 20000 characters)"})
                     return
-                plan = ov.save_scene_prompt(plan_path(), scene_id, prompt)
+                plan = ov.save_scene_prompt(plan_path(selected), scene_id, prompt)
                 selected = ov.find_scene(plan, scene_id)
                 self._json(200, {
                     "ok": True,
@@ -360,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
                 if max_usd <= 0:
                     self._json(400, {"error": "max_usd должен быть больше нуля"})
                     return
-                path = plan_path()
+                path = plan_path(selected)
                 plan = ov.load_plan(path)
                 scene = ov.find_scene(plan, scene_id)
                 defaults = plan.get("defaults", {})
@@ -393,97 +350,38 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 OPERATION_LOCK.release()
             return
-        if parsed.path not in ("/api/rebuild", "/api/check", "/api/endcard", "/api/build-g4", "/api/build-g5", "/api/build-g6", "/api/build-g7", "/api/build-g8", "/api/build-g9", "/api/build-g10"):
+        if parsed.path not in ("/api/rebuild", "/api/check", "/api/endcard"):
             self._json(404, {"error": "not found"})
             return
         if not OPERATION_LOCK.acquire(blocking=False):
             self._json(409, {"error": "another local operation is already running"})
             return
         try:
-            if parsed.path == "/api/rebuild":
-                result = run_script("build.py", str(JOB_PATH))
-            elif parsed.path == "/api/check":
-                result = run_script("check.py", str(JOB_PATH))
-            elif parsed.path == "/api/build-g4":
-                build = run_script("build.py", str(G4_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G4_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g5":
-                build = run_script("build.py", str(G5_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G5_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g6":
-                build = run_script("build.py", str(G6_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G6_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g7":
-                build = run_script("build.py", str(G7_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G7_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g8":
-                build = run_script("build.py", str(G8_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G8_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g9":
-                build = run_script("build.py", str(G9_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G9_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
-            elif parsed.path == "/api/build-g10":
-                build = run_script("build.py", str(G10_JOB))
-                if build["returncode"] == 0:
-                    check = run_script("check.py", str(G10_JOB))
-                    result = {
-                        "returncode": check["returncode"],
-                        "output": build["output"] + "\n" + check["output"],
-                    }
-                else:
-                    result = build
+            if parsed.path == "/api/check":
+                result = run_script("check.py", str(selected))
             else:
-                first = run_script("make_endcard.py")
-                if first["returncode"] == 0:
-                    second = run_script("build.py", str(JOB_PATH))
-                    result = {
-                        "returncode": second["returncode"],
-                        "output": first["output"] + "\n" + second["output"],
-                    }
-                else:
-                    result = first
+                job = load_json(selected)
+                missing = missing_inputs(selected, job)
+                if parsed.path == "/api/endcard":
+                    variant = job.get("endcard_variant")
+                    if variant not in ("default", "b2b"):
+                        self._json(400, {"error": "No endcard template configured"})
+                        return
+                    result = run_script("make_endcard.py", "--brand", job["brand"],
+                                        "--variant", variant, "--out",
+                                        str(selected.parent / "endcard.png"))
+                    if result["returncode"]:
+                        self._json(200, result)
+                        return
+                    missing = missing_inputs(selected, job)
+                if missing:
+                    self._json(422, {"error": "Missing inputs: " + ", ".join(missing)})
+                    return
+                result = run_script("build.py", str(selected))
+                if not result["returncode"]:
+                    check = run_script("check.py", str(selected))
+                    result["output"] += "\n" + check["output"]
+                    result["returncode"] = check["returncode"]
             self._json(200, result)
         except Exception as exc:  # noqa: BLE001
             self._json(500, {"error": str(exc)})
