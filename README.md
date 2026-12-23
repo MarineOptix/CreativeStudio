@@ -23,7 +23,7 @@ To enable paid services, copy .env.example to .env once and set only the keys yo
 - jobs/*/job.json describes timelines, captions and local media paths.
 - studio/ contains the panel, provider clients, renderer and structural checks.
 
-No source footage, voice recordings, generated clips or final exports are distributed. Preview and rebuild actions requiring those files will be unavailable or fail until you supply matching assets. The g4 through g10 controls are still specific to the sample campaign.
+No source footage, voice recordings, generated clips or final exports are distributed. Preview and rebuild actions requiring those files will be unavailable or fail until you supply matching assets. Choose a project from the panel or open /?job=g4-promotion. The panel lists missing files and checks each successful render. To add a project, copy a jobs/<folder>/job.json template into a new folder, change the ID, output path, brand and inputs, then refresh. Supply brands/<brand>/brand.json and optionally generation.json in the job directory. Set endcard_variant to default or b2b only for compatible templates. Use trusted local manifests only.
 
 ## Checks
 
