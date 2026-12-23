@@ -14,7 +14,7 @@ python studio\app.py --port 8765
 
 Open http://127.0.0.1:8765 or use Start-Studio.bat after setup. Keep the panel on localhost. No credentials are needed to inspect the sample plan.
 
-To enable paid services, copy .env.example to .env once and set only the keys you need. Review costs before generation. Prompts and speech text are sent to the selected provider. Keep secrets out of job files, logs and commits.
+On Windows, use Ключи API in the panel. Alternatively copy .env.example to .env once and set only the keys you need. Review costs before generation. Prompts and speech text are sent to the selected provider. Keep secrets out of job files, logs and commits.
 
 ## Sample workspace
 
@@ -33,7 +33,7 @@ See [development plan](docs/ROADMAP.md).
 
 ## Project providers
 
-Select a project, choose providers and save. The panel stores validated IDs in jobs/<folder>/providers.local.json (ignored by Git). API keys stay in the local environment or .env. Key status indicates presence only.
+Select a project, choose providers and save. The panel stores validated IDs in jobs/<folder>/providers.local.json (ignored by Git). API keys are separate from project settings. Key status indicates presence only.
 
 - Prompt editing is manual or assisted by a local scene template. Inserting a template replaces the editor text. Review before saving. These local editing modes do not call an LLM.
 - Speech previews use the project's voiceover.text. Each preview writes a separate audio/preview-*.wav and leaves the render track intact.
@@ -50,3 +50,11 @@ Compare editable variants in the tab. Copy one into the brief or the current sce
 ## Speech options
 
 Choose the provider and a compatible voice, then save. Windows uses the default installed SAPI voice locally with Windows PowerShell. No key or cloud call is required. Gemini uses GEMINI_API_KEY and OpenAI gpt-4o-mini-tts uses OPENAI_API_KEY. Both cloud options require confirmation before sending text and can incur charges. Check your selected voice, pronunciation and timing before using a take. Disclose AI-generated narration to listeners.
+
+## Credential management
+
+Start the local panel on 127.0.0.1. Open Ключи API to save, replace or remove credentials for OpenRouter, Gemini and OpenAI. Changes apply across projects in the running panel. The endpoint returns source and presence only. Saving does not validate keys with a provider or incur charges.
+
+The panel protects each saved value with Windows current-user DPAPI in %LOCALAPPDATA%/CreativeStudio/keys. It loads these values into its process environment at startup. Other processes running as your Windows user may also access them. Use a trusted account and trusted local project files only.
+
+Priority is panel storage, then launch environment, then .env. Removing a panel entry restores the startup fallback, if present. It does not revoke a provider key. Restart after editing .env. Standalone CLI processes launched separately still require environment variables or .env.

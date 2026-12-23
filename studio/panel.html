@@ -171,9 +171,15 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
   <div class="pills">
     <span id="pill-status" class="pill draft">DRAFT</span>
     <span id="pill-voice" class="pill voice">VOICE PENDING</span>
-    <span class="pill local">LOCAL · OFFLINE BUILD</span>
+    <button id="manage-keys" class="btn ghost small">Ключи API</button>
   </div>
 </header>
+<dialog id="key-dialog" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(460px,92vw)">
+  <div class="card-head"><h2>Ключи API</h2><button class="btn ghost small" id="close-keys">Закрыть</button></div>
+  <p class="muted small">Общие для всех проектов на этом компьютере. Сохранённые в Windows ключи имеют приоритет над окружением и .env. Наличие ключа не подтверждает доступ к API.</p>
+  <div id="key-list" style="display:grid;gap:14px"></div>
+  <p id="key-message" class="small" role="status"></p>
+</dialog>
 
 <main class="layout">
   <section class="column">
@@ -455,6 +461,87 @@ function renderLedger(ledger) {
     <tbody>${rows}</tbody>
   </table>`;
 }
+
+const keyDialog = $('#key-dialog');
+const keyNames = {openrouter:'OpenRouter', gemini:'Gemini', openai:'OpenAI'};
+const keySources = {windows:'Сохранён в Windows', external:'Окружение или .env', unset:'Нет ключа', error:'Ошибка чтения хранилища'};
+let changingKeys = false;
+
+function drawKeys(data, updated) {
+  const box = $('#key-list');
+  if (!updated) box.replaceChildren();
+  for (const [provider, name] of Object.entries(keyNames)) {
+    if (updated && updated !== provider) continue;
+    const row = document.createElement('section');
+    row.id = 'key-row-' + provider;
+    const label = document.createElement('label');
+    const source = data.sources[provider];
+    label.textContent = name + ' · ' + keySources[source]
+      + (source === 'error' && data.configured[provider] ? ' · используется окружение' : '');
+    const field = document.createElement('input');
+    field.type = 'password';
+    field.autocomplete = 'new-password';
+    field.spellcheck = false;
+    field.className = 'select';
+    field.style.cssText = 'display:block;width:100%;margin:6px 0';
+    field.placeholder = 'Введите новый ключ';
+    field.disabled = !data.available;
+    label.append(field);
+    row.append(label);
+    for (const action of ['save','delete']) {
+      if (action === 'delete' && !['windows','error'].includes(source)) continue;
+      const button = document.createElement('button');
+      button.className = 'btn small';
+      button.disabled = !data.available;
+      button.textContent = action === 'save' ? (source === 'windows' ? 'Заменить' : 'Сохранить') : 'Удалить из Windows';
+      button.onclick = async () => {
+        if (changingKeys) return;
+        const message = $('#key-message');
+        if (action === 'delete' && !confirm('Удалить ключ ' + name + ' из хранилища студии? .env останется без изменений.')) return;
+        const body = {action, provider};
+        if (action === 'save') body.key = field.value.trim();
+        field.value = '';
+        changingKeys = true;
+        try {
+          const status = await api('/api/keys', {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          if (keyDialog.open) drawKeys(status, provider);
+          message.textContent = name + ' · ' + keySources[status.sources[provider]];
+          keyConfigured = status.configured.openrouter;
+          $('#key-state').textContent = keyConfigured ? 'задан' : 'не задан';
+          $('#gemini-state').textContent = status.configured.gemini ? 'задан' : 'не задан';
+          $('#gen-confirm').checked = false;
+          updateGenerateState();
+          const selectedSpeech = settings?.speech;
+          $('#speech-preview').hidden = !(narration && selectedSpeech &&
+            (selectedSpeech === 'windows' || status.configured[selectedSpeech])
+            && $('#provider-speech').value === selectedSpeech
+            && $('#provider-voice').value === settings.voice);
+          const info = $('#provider-status');
+          info.textContent = Object.entries(keyNames).map(([id,name]) =>
+            name + (status.configured[id] ? ' · ключ задан' : ' · нет ключа')).join(' / ')
+            + (currentPlan ? '' : ' · У проекта нет плана видео');
+        } catch (e) { message.textContent = e.message; }
+        finally { changingKeys = false; }
+      };
+      row.append(button);
+    }
+    if (updated) document.getElementById(row.id).replaceWith(row);
+    else box.append(row);
+  }
+}
+$('#manage-keys').onclick = async () => {
+  if (busy || changingKeys) return;
+  keyDialog.showModal();
+  const message = $('#key-message');
+  message.textContent = 'Загрузка…';
+  try {
+    const data = await api('/api/keys');
+    drawKeys(data);
+    message.textContent = data.available ? '' : 'Хранилище недоступно. Используйте .env';
+  } catch (e) { message.textContent = e.message; }
+};
+$('#close-keys').onclick = () => keyDialog.close();
+keyDialog.onclose = () => $('#key-list').replaceChildren();
 
 let currentPlan = null;
 const writerKey = 'writer-model:' + location.search;
@@ -797,7 +884,7 @@ async function loadState() {
 let busy = false;
 const actionIds = [
   'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
-  'catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
+  'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
 function setBusy(value) {

@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "studio"))
 
 import openrouter_video as ov
+import key_store
 import prompt_studio
 import providers  # noqa: E402
 
@@ -189,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         for name, value in extra or []:
             self.send_header(name, value)
         self.end_headers()
@@ -210,8 +213,36 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "Unknown project"})
         return selected
 
+    def key_request(self, write=False):
+        host = self.headers.get("Host", "")
+        port = self.server.server_port
+        origin = self.headers.get("Origin")
+        if (self.client_address[0] != "127.0.0.1"
+                or host not in (f"127.0.0.1:{port}", f"localhost:{port}")
+                or (write and (origin != "http://" + host
+                               or self.headers.get_content_type() != "application/json"))):
+            self._json(403, {"error": "Local panel only"})
+            return
+        if not OPERATION_LOCK.acquire(blocking=False):
+            self._json(409, {"error": "Дождитесь завершения операции"})
+            return
+        try:
+            if write:
+                if not 0 < int(self.headers.get("Content-Length", 0)) <= 4096:
+                    raise ValueError()
+                self.server.keys.change(self._read_json())
+            self._json(200, self.server.keys.status())
+        except ValueError:
+            self._json(400, {"error": "Проверьте сервис и формат ключа"})
+        except Exception:
+            self._json(500, {"error": "Ошибка хранилища Windows"})
+        finally:
+            OPERATION_LOCK.release()
+
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/keys":
+            return self.key_request()
         if parsed.path.startswith("/api/"):
             selected = self.select_job(parsed)
             if selected is None:
@@ -264,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/keys":
+            return self.key_request(write=True)
         selected = self.select_job(parsed)
         if selected is None:
             return
@@ -487,7 +520,11 @@ def main() -> int:
 
     global JOB_PATH
     JOB_PATH = Path(args.job).resolve()
+    if args.host not in ("localhost", "127.0.0.1"):
+        parser.error("Use a loopback host")
+    ov.load_local_env()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.keys = key_store.KeyStore()
     print(f"Creative Studio panel: http://{args.host}:{args.port}", flush=True)
     print(f"job: {JOB_PATH}", flush=True)
     try:
