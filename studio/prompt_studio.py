@@ -28,7 +28,7 @@ def models():
                    and "text" in row.get("architecture", {}).get("input_modalities", [])})
 
 
-def generate(body):
+def generate(body, *, instruction=None):
     model, task, brief = (body.get(k) for k in ("model", "task", "brief"))
     if body.get("confirm") is not True:
         raise ValueError("Подтвердите запрос")
@@ -42,7 +42,7 @@ def generate(body):
         raise ValueError("Не задан OPENROUTER_API_KEY")
     result = request("POST", API_BASE + "/chat/completions", key=key, payload={
         "model": model, "max_tokens": 1600,
-        "messages": [{"role": "system", "content": TASKS[task] +
+        "messages": [{"role": "system", "content": (instruction or TASKS[task]) +
                       " Return only the deliverable. Do not invent product claims."},
                      {"role": "user", "content": brief.strip()}]})
     choices = result.get("choices") or []

@@ -7,3 +7,5 @@
 5. Package a Windows runtime and validate on a clean installation.
 
 For each provider, test configuration, timeouts, errors and cost reporting with mocks. Keep media and live credentials out of CI.
+
+AI Director supports timed proposals, local estimates and reviewed transfer to a draft or new project. Next compare variants and measure narration timing against the proposed cuts.
