@@ -236,6 +236,15 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
 
   <aside class="column">
     <article class="card">
+      <div class="card-head"><h2>Провайдеры проекта</h2></div>
+      <div id="providers" style="display:grid;gap:10px"></div>
+      <p class="muted small" id="provider-status"></p>
+      <button class="btn primary" id="save-settings" disabled>Сохранить выбор</button>
+      <button class="btn" id="speech-preview" hidden>Пробная озвучка · платно</button>
+      <audio controls hidden id="speech-player" style="width:100%;margin-top:12px"></audio>
+      <p id="provider-message" class="small" role="status"></p>
+    </article>
+    <article class="card">
       <div class="card-head"><h2>Действия</h2></div>
       <div class="actions">
         <button id="btn-rebuild" class="btn primary">Пересобрать локально</button>
@@ -273,6 +282,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <div class="prompt-controls">
         <select id="prompt-scene" class="select"></select>
         <button id="btn-save-prompt" class="btn primary small">Сохранить</button>
+        <button id="use-template" class="btn ghost small" hidden>Вставить шаблон</button>
         <button id="btn-reset-prompt" class="btn ghost small">Сбросить</button>
       </div>
       <textarea id="prompt-text" class="prompt-input" rows="9" spellcheck="false"
@@ -427,6 +437,81 @@ function renderLedger(ledger) {
 }
 
 let currentPlan = null;
+let settings, narration;
+const providerFields = {prompt:'Промпты', speech:'Озвучка', voice:'Голос', video:'Видео'};
+
+function renderProviders(data) {
+  const {options, keys} = data.providers;
+  settings = data.providers.settings;
+  narration = (data.voiceover?.text || '').trim();
+  const box = $('#providers');
+  box.replaceChildren();
+  for (const [id, title] of Object.entries(providerFields)) {
+    const label = document.createElement('label');
+    label.textContent = title;
+    const select = document.createElement('select');
+    select.style.cssText = 'display:block;width:100%;margin-top:4px';
+    select.id = 'provider-' + id;
+    for (const [value, name] of Object.entries(options[id])) select.add(new Option(name,value));
+    select.value = settings[id];
+    label.append(select);
+    box.append(label);
+  }
+  $('#provider-status').textContent = ['OpenRouter','Gemini'].map(name =>
+    name + (keys[name.toLowerCase()] ? ' · ключ задан' : ' · нет ключа')).join(' / ')
+    + (data.plan ? '' : ' · У проекта нет плана видео');
+  $('#save-settings').disabled = busy;
+  $('#speech-preview').hidden = !(narration && keys.gemini && settings.speech === 'gemini');
+  $('#use-template').hidden = settings.prompt !== 'template';
+  box.onchange = () => {
+    $('#provider-message').textContent = 'Для применения сохраните выбор';
+    $('#speech-preview').hidden = true;
+  };
+}
+
+async function providerAction(preview) {
+  if (busy || !settings) return;
+  const values = Object.fromEntries(Object.keys(settings).map(id => [id, $('#provider-' + id).value]));
+  if (preview && !confirm('Отправить текст в Gemini для платной озвучки? Стоимость зависит от тарифа. Голос ' + settings.voice + '\n\n' + narration)) return;
+  setBusy(true);
+  const message = $('#provider-message');
+  message.textContent = 'Выполняется…';
+  try {
+    const result = await api(preview ? '/api/speech-preview' : '/api/providers', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(preview ? {confirm:true, text:narration, voice:settings.voice} : values)
+    });
+    const player = $('#speech-player');
+    if (preview) {
+      player.src = result.url;
+      player.hidden = false;
+      message.textContent = 'Пробный WAV сохранён отдельно в папке audio';
+    } else {
+      player.pause();
+      player.hidden = true;
+      const data = await api('/api/state');
+      renderProviders(data);
+      currentQuote = null;
+      $('#pricing').closest('article').hidden = !data.plan || settings.video === 'off';
+      $('#gen-resolution').closest('article').hidden = !data.plan || settings.video === 'off';
+      $('#gen-confirm').checked = false;
+      if (settings.video !== 'off') await loadQuote(false);
+      message.textContent = 'Выбор сохранён для текущего проекта';
+    }
+  } catch (error) { message.textContent = error.message; }
+  finally { setBusy(false); }
+}
+
+$('#save-settings').onclick = () => providerAction(false);
+$('#speech-preview').onclick = () => providerAction(true);
+$('#use-template').onclick = () => {
+  const scene = currentScene();
+  if (!scene) return;
+  const field = $('#prompt-text');
+  field.value = [currentPlan.common_block, scene.prompt, 'Duration: ' + scene.duration + ' seconds.'].filter(Boolean).join(' ');
+  field.focus();
+  updateGenerateState();
+};
 let currentQuote = null;
 let currentPromptScene = null;
 let promptDirty = false;
@@ -508,7 +593,7 @@ function updateGenerateState() {
   if (!keyConfigured) hint += ' · ключ OpenRouter не задан';
   const estimateElement = document.getElementById('gen-estimate');
   if (estimateElement) estimateElement.textContent = hint;
-  const can = !!scene && keyConfigured && confirmed
+  const can = settings?.video === 'openrouter' && !!scene && keyConfigured && confirmed
     && $('#prompt-text').value.trim().length > 0
     && Number.isFinite(maxUsd) && estimate != null
     && maxUsd + 1e-9 >= estimate && !busy;
@@ -536,7 +621,7 @@ function renderPricing(data) {
 }
 
 async function loadQuote(live = false) {
-  if (!currentPlan) return;
+  if (!currentPlan || settings?.video === 'off') return;
   try {
     const data = await api('/api/quote?live=' + (live ? '1' : '0'));
     currentQuote = data;
@@ -551,6 +636,7 @@ async function loadQuote(live = false) {
 
 async function loadState() {
   const data = await api('/api/state');
+  renderProviders(data);
   const project = $('#project');
   project.replaceChildren(...data.projects.map(id => new Option(id, id)));
   project.value = data.selected;
@@ -560,7 +646,7 @@ async function loadState() {
     : 'Все исходники на месте';
   $('#btn-endcard').hidden = !data.job.endcard_variant;
   for (const id of ['pricing','prompt-scene','gen-resolution']) {
-    document.getElementById(id).closest('article').hidden = !data.plan;
+    document.getElementById(id).closest('article').hidden = !data.plan || (id !== 'prompt-scene' && settings.video === 'off');
   }
   document.title = data.job.title + ' · Creative Studio';
   $('#brand-name').textContent = data.brand.name;
@@ -619,6 +705,7 @@ async function loadState() {
 let busy = false;
 const actionIds = [
   'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
 function setBusy(value) {

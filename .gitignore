@@ -22,3 +22,6 @@ audio/
 *.log
 *.pem
 *.key
+
+providers.local.json
+providers.local.tmp
