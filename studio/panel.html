@@ -236,6 +236,26 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
 
   <aside class="column">
     <article class="card">
+      <div class="card-head"><h2>AI Prompt Studio</h2>
+        <button id="catalog" class="btn ghost small">Загрузить модели</button></div>
+      <div style="display:grid;gap:10px;grid-template-columns:minmax(0,1fr)">
+        <label>OpenRouter · ID модели
+          <input id="writer-model" class="select" style="width:100%" list="model-list" placeholder="deepseek/… · openai/… · anthropic/…">
+          <datalist id="model-list"></datalist>
+        </label>
+        <select class="select" id="writer-task" aria-label="Задача">
+          <option value="script">Сценарий с таймингом</option>
+          <option value="scene">Промпт для видео · EN</option>
+          <option value="improve">Улучшить промпт · EN</option>
+        </select>
+        <textarea class="prompt-input" id="brief" rows="5" maxlength="8000" placeholder="Идея, длительность, аудитория, ограничения"></textarea>
+        <button class="btn ghost" id="from-scene">Взять текст текущей сцены</button>
+        <button class="btn primary" id="write-ai">Создать вариант · платно</button>
+        <div class="muted small" role="status" id="writer-status">До 1600 выходных токенов. Варианты хранятся до перезагрузки вкладки.</div>
+        <div id="variants" style="display:grid;gap:12px"></div>
+      </div>
+    </article>
+    <article class="card">
       <div class="card-head"><h2>Провайдеры проекта</h2></div>
       <div id="providers" style="display:grid;gap:10px"></div>
       <p class="muted small" id="provider-status"></p>
@@ -437,6 +457,66 @@ function renderLedger(ledger) {
 }
 
 let currentPlan = null;
+const writerKey = 'writer-model:' + location.search;
+try { $('#writer-model').value = localStorage.getItem(writerKey) || ''; } catch {}
+$('#from-scene').onclick = () => {
+  $('#brief').value = $('#prompt-text').value;
+  $('#writer-task').value = 'improve';
+};
+$('#catalog').onclick = async () => {
+  if (busy) return;
+  setBusy(true);
+  const status = $('#writer-status');
+  try {
+    const {models} = await api('/api/text-models');
+    $('#model-list').replaceChildren(...models.map(id => new Option(id, id)));
+    status.textContent = 'Моделей: ' + models.length + '. Начните вводить название или ID.';
+  } catch (e) { status.textContent = e.message; }
+  finally { setBusy(false); }
+};
+$('#write-ai').onclick = async () => {
+  if (busy) return;
+  const status = $('#writer-status');
+  const model = $('#writer-model').value.trim(), brief = $('#brief').value.trim();
+  const task = $('#writer-task').value;
+  if (!model || !brief) { status.textContent = 'Введите ID модели и текст'; return; }
+  if (!keyConfigured) { status.textContent = 'Не задан OPENROUTER_API_KEY'; return; }
+  if (!confirm('Отправить текст в OpenRouter? Модель ' + model + '. Оплата по тарифу модели, до 1600 выходных токенов.\n\n' + brief)) return;
+  setBusy(true);
+  status.textContent = 'Генерация…';
+  try {
+    const result = await api('/api/write', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model,task,brief,confirm:true})});
+    try { localStorage.setItem(writerKey, model); } catch {}
+    const box = document.createElement('section');
+    const title = document.createElement('p');
+    title.textContent = result.model + (result.cost == null ? ' · цена неизвестна' : ' · $' + result.cost)
+      + (result.truncated ? ' · ответ сокращён' : '');
+    const field = document.createElement('textarea');
+    field.className = 'prompt-input';
+    field.rows = 7;
+    field.value = result.text;
+    box.append(title,field);
+    for (const [label, target] of [['В бриф','#brief'],['В текущую сцену','#prompt-text']]) {
+      if (target === '#prompt-text' && !currentScene()) continue;
+      const button = document.createElement('button');
+      button.className = 'btn small';
+      button.textContent = label;
+      button.onclick = () => {
+        if (busy) return;
+        const dest = $(target);
+        if (dest.value && !confirm('Заменить текст редактора?')) return;
+        dest.value = field.value;
+        dest.dispatchEvent(new Event('input'));
+        dest.focus();
+      };
+      box.append(button);
+    }
+    $('#variants').prepend(box);
+    status.textContent = 'Вариант добавлен. Текст сцены сохраняется отдельно.';
+  } catch (e) { status.textContent = e.message; }
+  finally { setBusy(false); }
+};
 let settings, narration;
 const providerFields = {prompt:'Промпты', speech:'Озвучка', voice:'Голос', video:'Видео'};
 
@@ -637,6 +717,7 @@ async function loadQuote(live = false) {
 async function loadState() {
   const data = await api('/api/state');
   renderProviders(data);
+  $('#from-scene').hidden = !data.plan;
   const project = $('#project');
   project.replaceChildren(...data.projects.map(id => new Option(id, id)));
   project.value = data.selected;
@@ -705,7 +786,7 @@ async function loadState() {
 let busy = false;
 const actionIds = [
   'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
-  'save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
+  'catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
 function setBusy(value) {

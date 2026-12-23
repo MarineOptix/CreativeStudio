@@ -35,8 +35,14 @@ See [development plan](docs/ROADMAP.md).
 
 Select a project, choose providers and save. The panel stores validated IDs in jobs/<folder>/providers.local.json (ignored by Git). API keys stay in the local environment or .env. Key status indicates presence only.
 
-- Prompt editing is manual or assisted by a local scene template. Inserting a template replaces the editor text. Review before saving. No LLM is called.
+- Prompt editing is manual or assisted by a local scene template. Inserting a template replaces the editor text. Review before saving. These local editing modes do not call an LLM.
 - Speech previews use the project's voiceover.text, the Gemini TTS model and a selected voice. Each request requires confirmation, may cost money and writes a separate audio/preview-*.wav. Previewing never changes the render track.
 - Video uses OpenRouter with the supported Grok plan or can be switched off. Quotes and submission require the matching model. Existing footage can still be rendered offline.
 
 These controls apply to the local panel. Standalone provider CLI tools retain their own options. New models require matching adapters and pricing support.
+
+## AI Prompt Studio
+
+Load the OpenRouter catalog on demand or type a model ID from deepseek, openai, anthropic, google or x-ai. Choose a timed script, English scene prompt or revision. Only the brief and task instruction are sent after confirmation. A 1600-token output cap is not a dollar limit. Actual cost appears when returned. No automatic retries.
+
+Compare editable variants in the tab. Copy one into the brief or the current scene and save that scene explicitly. Reloading clears drafts. Only the last successful model ID is remembered in browser storage per project URL.

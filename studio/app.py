@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "studio"))
 
 import openrouter_video as ov
+import prompt_studio
 import providers  # noqa: E402
 
 DEFAULT_JOB = ROOT / "jobs" / "pilot-c-15s" / "job.json"
@@ -225,6 +226,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/text-models":
+            try:
+                self._json(200, {"models": prompt_studio.models()})
+            except Exception:
+                self._json(502, {"error": "Каталог недоступен. Введите ID вручную"})
+            return
         if parsed.path == "/api/quote":
             query = urllib.parse.parse_qs(parsed.query)
             live = query.get("live", ["0"])[0] in ("1", "true", "yes")
@@ -260,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -272,7 +279,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path == "/api/providers":
+                if parsed.path == "/api/write":
+                    try:
+                        self._json(200, prompt_studio.generate(payload))
+                    except RuntimeError as exc:
+                        self._json(502, {"error": str(exc)})
+                elif parsed.path == "/api/providers":
                     providers.save(selected, payload)
                     self._json(200, providers.describe(selected))
                 else:
