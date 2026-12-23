@@ -205,6 +205,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #director-preview .prompt-input{min-height:95px;line-height:1.55}
 #director-cost{margin:0}
 #director-status,#director-result{overflow-wrap:anywhere}
+#pricing{overflow:auto}#pricing table{min-width:740px;width:100%}#pricing td{white-space:normal;vertical-align:top}#pricing td:first-child{max-width:250px;overflow-wrap:anywhere}#pricing summary{cursor:pointer;color:var(--yellow)}#pricing small{display:block;color:var(--muted)}#pricing tr.chosen{background:#193b40}#pricing code{white-space:pre-wrap;overflow-wrap:anywhere}#video-status{color:var(--yellow)}#video-scene{max-width:240px}
 </style>
 </head>
 <body>
@@ -315,6 +316,24 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
   <article class="card full" data-pages="voice"><h2>Текст озвучки</h2><p id="voice-text"></p></article>
   <article class="card" id="media-files" data-pages="media"><div class="card-head"><h2>Материалы проекта</h2><button class="btn small" id="refresh-media">Обновить</button></div><div class="records" id="assets"></div></article>
   <article class="card" data-pages="settings"><h2>Доступ к сервисам</h2><p>Ключи API общие для всех проектов. Модели и голоса сохраняются отдельно для каждого проекта.</p><button class="btn" id="open-vault">Управление ключами</button></article>
+    <article data-pages="video" class="card full">
+      <div class="card-head">
+        <h2>Видеомодели · OpenRouter</h2>
+        <button id="btn-live-prices" class="btn ghost small">Обновить цены</button>
+      </div>
+      <div class="cut-tools">
+        <label>Сцена <select class="select" id="video-scene"></select></label>
+        <label>Поиск <input class="select" id="video-filter" placeholder="Veo, Grok, Wan…"></label>
+        <label><input type="checkbox" id="compatible-only"> Только совместимые</label>
+      </div>
+      <p class="small" role="status" id="video-status"></p>
+      <div id="pricing">Загрузка…</div>
+      <p class="muted small" style="margin-top:10px">
+        Ключи: OpenRouter <strong id="key-state">проверяется…</strong> ·
+        Gemini <strong id="gemini-state">проверяется…</strong>.
+        Платный запуск — в блоке «Генерация через OpenRouter» после подтверждения лимита.
+      </p>
+    </article>
   <div class="notice full" id="no-plan" data-pages="video" hidden>В проекте нет плана генерации. Можно собрать ролик из готовых материалов.</div>
   <section class="column">
     <article data-pages="home video" class="card">
@@ -415,18 +434,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
       <pre id="log" class="log">Готово к работе.</pre>
     </article>
 
-    <article data-pages="video" class="card">
-      <div class="card-head">
-        <h2>Стоимость Grok</h2>
-        <button id="btn-live-prices" class="btn ghost small">Обновить цены</button>
-      </div>
-      <div id="pricing">Загрузка…</div>
-      <p class="muted small" style="margin-top:10px">
-        Ключи: OpenRouter <strong id="key-state">проверяется…</strong> ·
-        Gemini <strong id="gemini-state">проверяется…</strong>.
-        Платный запуск — в блоке «Генерация через OpenRouter» после подтверждения лимита.
-      </p>
-    </article>
+
 
     <article data-pages="settings" class="card">
       <div class="card-head"><h2>Журнал расходов</h2></div>
@@ -459,7 +467,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <article data-pages="video" class="card">
       <div class="card-head">
         <h2>Генерация через OpenRouter</h2>
-        <span id="gen-audio-badge" class="pill voice">ЗВУК GROK</span>
+        <span id="gen-audio-badge" class="pill voice">ЗВУК МОДЕЛИ</span>
       </div>
       <div class="gen-grid">
         <label>Разрешение
@@ -481,8 +489,8 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
       </label>
       <button id="btn-generate" class="btn primary" disabled>Сгенерировать сцену</button>
       <p class="small muted" style="margin-top:10px">
-        Отправляется выбранный промпт в Grok Imagine Video 1.5 Lite.
-        Голос — нативный звук Grok, не Kore. Ключ настраивается в разделе «Настройки».
+        Промпт отправляется выбранной видеомодели OpenRouter.
+         Ключ настраивается в разделе «Настройки».
         Генерация может занять несколько минут.
       </p>
     </article>
@@ -826,6 +834,7 @@ $('#use-template').onclick = () => {
   updateGenerateState();
 };
 let currentQuote = null;
+let videoRevision = null, catalogRequested = false;
 let currentPromptScene = null;
 let promptDirty = false;
 let keyConfigured = false;
@@ -840,7 +849,7 @@ function updatePromptCost() {
   if (!currentQuote || !currentPromptScene) { el.textContent = ''; return; }
   const row = currentQuote.resolutions[currentQuote.default];
   const cost = row ? row[currentPromptScene] : null;
-  el.textContent = cost == null ? '' : `Оценка ${currentQuote.default}: $${Number(cost).toFixed(2)}`;
+  el.textContent = cost == null ? '' : `Оценка ${currentQuote.default}: ${price(cost)}`;
 }
 
 function showPromptForCurrentScene() {
@@ -897,51 +906,98 @@ function updateGenerateState() {
   const audio = !!(scene && scene.generate_audio);
   const badge = $('#gen-audio-badge');
   if (badge) {
-    badge.textContent = audio ? 'ЗВУК GROK' : 'БЕЗ ЗВУКА';
+    badge.textContent = audio ? 'ЗВУК МОДЕЛИ' : 'БЕЗ ЗВУКА';
     badge.className = 'pill ' + (audio ? 'voice' : 'local');
   }
   let hint = scene && estimate != null
-    ? `Оценка: $${Number(estimate).toFixed(2)} · ${resolution} · ${scene.duration} с · ${audio ? 'звук Grok' : 'без звука'}`
+    ? `Оценка: ${price(estimate)} · ${resolution} · ${scene.duration} с · ${audio ? 'звук модели' : 'без звука'}`
     : 'Выберите сцену и разрешение.';
+  if (!currentQuote?.online) hint += ' · обновите цены для запуска';
   if (!keyConfigured) hint += ' · ключ OpenRouter не задан';
   const estimateElement = document.getElementById('gen-estimate');
-  if (estimateElement) estimateElement.textContent = hint;
-  const can = settings?.video === 'openrouter' && !!scene && keyConfigured && confirmed
+  if (estimateElement) estimateElement.textContent = (chosenVideo() || '') + ' · ' + hint;
+  const can = currentQuote?.online && settings?.video === 'openrouter' && !!scene && keyConfigured && confirmed
     && $('#prompt-text').value.trim().length > 0
     && Number.isFinite(maxUsd) && estimate != null
     && maxUsd + 1e-9 >= estimate && !busy;
   document.getElementById('btn-generate').disabled = !can;
 }
 
-function renderPricing(data) {
-  const scenes = data.scenes || [];
-  const resolutions = data.resolutions || {};
-  const head = `<tr><th>Разрешение</th>${scenes.map((scene) => `<th>${esc(scene.id)}</th>`).join('')}<th>Итого</th></tr>`;
-  const rows = Object.keys(resolutions).map((resolution) => {
-    const row = resolutions[resolution];
-    const isDefault = resolution === data.default;
-    const cells = scenes.map((scene) => `<td>$${Number(row[scene.id]).toFixed(2)}</td>`).join('');
-    return `<tr class="${isDefault ? 'default' : ''}">
-      <td>${esc(resolution)}${isDefault ? ' <span class="tag">по умолчанию</span>' : ''}</td>
-      ${cells}<td><strong>$${Number(row.total).toFixed(2)}</strong></td>
-    </tr>`;
-  }).join('');
-  $('#pricing').innerHTML = `<p class="small muted">Источник: ${esc(data.source)}</p>
-    <table><thead>${head}</thead><tbody>${rows}</tbody></table>
-    <p class="small muted" style="margin-top:10px">
-      Плюс $0.01 за каждое входное изображение. Итог сверяется с usage.cost после генерации.
-    </p>`;
+function price(n) {
+  return n == null ? '—' : '$' + Number(n).toFixed(6).replace(/0{1,4}$/,'');
 }
-
-async function loadQuote(live = false) {
-  if (!currentPlan || settings?.video === 'off') return;
+function chosenVideo() { return currentScene()?.model || currentPlan?.model; }
+function renderPricing(data) {
+  if (!data || !currentScene()) return;
+  const res = $('#gen-resolution').value;
+  const scene = currentScene(), selected = chosenVideo();
+  const choices = data.comparisons[res]?.[scene.id] || {};
+  const selector = $('#video-scene');
+  selector.replaceChildren(...data.scenes.map(s=>new Option(s.id + ' · ' + s.duration + ' с',s.id)));
+  selector.value = scene.id;
+  const filter = $('#video-filter').value.toLowerCase().trim();
+  const models = Object.entries(data.models).filter(([id,m]) =>
+    (id+' '+m.name).toLowerCase().includes(filter) && (!$('#compatible-only').checked || choices[id]?.cost != null));
+  models.sort(([a],[b]) => (choices[a]?.cost ?? Infinity) - (choices[b]?.cost ?? Infinity));
+  const list = values => Array.isArray(values) && values.length ? esc(values.join(', ')) : '—';
+  const rows = models.map(([id,m])=>{
+    const row = choices[id] || {};
+    const sound = m.generate_audio == null ? '—' : m.generate_audio ? 'да' : 'нет';
+    const skus = Object.entries(m.pricing_skus || {}).map(([k,v])=>esc(k)+' = '+esc(v)).join('<br>');
+    return '<tr class="'+(id===selected?'chosen':'')+'"><td><b>'+esc(m.name || id)+'</b><small>'+esc(id)+'</small>' +
+      '<details><summary>Тарифы API</summary><code>'+(skus || 'Нет данных')+'</code></details></td>' +
+      '<td>'+list(m.supported_resolutions)+'<small>'+list(m.supported_aspect_ratios)+'</small></td>' +
+      '<td>'+list(m.supported_durations)+'</td><td>'+sound+'<small>'+list(m.supported_frame_images)+'</small></td>' +
+      '<td>'+price(row.unit)+'</td><td><strong>'+price(row.cost)+'</strong></td><td>'+
+      (row.error ? esc(row.error) : id===selected ? 'Выбрана' : '<button class="btn small" data-video="'+esc(id)+'">Выбрать</button>')+'</td></tr>';
+  }).join('');
+  const total = data.resolutions[res]?.total;
+  $('#pricing').innerHTML = '<p class="small muted">'+esc(data.source)+' · '+models.length+' моделей. '+
+    (data.online ? '' : 'Обновите цены для доступа к актуальному каталогу. ')+'</p>'+
+    '<p>Выбрана <b>'+esc(selected)+'</b> · '+esc(res)+' · '+esc(currentPlan.defaults?.aspect_ratio || '9:16')+
+    ' · '+(scene.generate_audio?'со звуком':'без звука')+' · за сцену '+price(choices[selected]?.cost)+
+    ' · весь план '+price(total)+'</p><table><thead><tr><th>Модель</th><th>Разрешение / формат</th>'+
+    '<th>Секунды</th><th>Звук / кадры</th><th>USD/с</th><th>Сцена</th><th>Выбор</th></tr></thead><tbody>'+
+    (rows || '<tr><td colspan="7">Нет подходящих моделей. Измените фильтр или длительность сцены.</td></tr>')+
+    '</tbody></table><p class="small muted">Оценка за один дубль каждой сцены. Прочерк означает, что расчёт недоступен. Перед оплатой цена проверяется повторно.</p>';
+}
+$('#video-filter').oninput = $('#compatible-only').onchange = () => renderPricing(currentQuote);
+$('#video-scene').onchange = e => {
+  $('#prompt-scene').value = e.target.value;
+  $('#prompt-scene').onchange();
+  e.target.value = currentPromptScene;
+};
+$('#pricing').onclick = async e => {
+  const model = e.target.dataset.video;
+  if (!model || busy) return;
+  const status = $('#video-status');
+  if (boardDirty) {status.textContent = 'Сначала сохраните раскадровку.';return;}
+  setBusy(true);
+  const scene = currentScene();
   try {
+    const result = await api('/api/video-model',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({scene:scene.id,model,revision:videoRevision,resolution:$('#gen-resolution').value})});
+    scene.model = result.model;
+    videoRevision = result.revision;
+    if (board) board.revision = result.revision;
+    $('#gen-confirm').checked = false;
+    await loadQuote(false);
+    status.textContent = scene.id + ' · ' + model + ' сохранена. Генерация не запускалась.';
+  } catch(err) {status.textContent = err.message;}
+  finally {setBusy(false);}
+};
+async function loadQuote(live = false) {
+  if (!currentPlan || settings?.video === 'off') {currentQuote=null;return;}
+  try {
+    if (live) {$('#gen-confirm').checked = false; catalogRequested = true; $('#video-status').textContent = 'Загрузка тарифов OpenRouter…';}
     const data = await api('/api/quote?live=' + (live ? '1' : '0'));
+    if (live) $('#video-status').textContent = data.online ? 'Каталог обновлён' : 'Нет связи с OpenRouter. Доступна только предварительная оценка.';
     currentQuote = data;
     renderPricing(data);
     updatePromptCost();
     updateGenerateState();
   } catch (error) {
+    currentQuote = null;
     $('#pricing').innerHTML = `<p class="danger">${esc(error.message)}</p>`;
     throw error;
   }
@@ -959,6 +1015,7 @@ for (const [index, [key, title]] of Object.entries(sections).entries()) {
 function showSection() {
   const key = location.hash.slice(1);
   const tab = Object.hasOwn(sections, key) ? key : 'home';
+  if (tab==='video' && currentPlan && !catalogRequested) loadQuote(true).catch(()=>{});
   $('.layout').dataset.tab = tab;
   $('#page-title').textContent = sections[tab];
   for (const link of $('#sections').children) {
@@ -1235,6 +1292,7 @@ function drawCuts() {
       currentPromptScene = board.scenes[i].id;
       renderPromptEditor(currentPlan);
       $('#gen-resolution').value = '720p';
+      renderPricing(currentQuote);
       $('#gen-confirm').checked = false;
       updateGenerateState();
       location.hash = 'video';
@@ -1314,6 +1372,7 @@ $('#reset-cuts').onclick = async () => {
 };
 async function loadState() {
   const data = await api('/api/state');
+  videoRevision = data.video_revision;
   renderProviders(data);
   renderLibrary(data);
   displayBoard(data);
@@ -1453,6 +1512,8 @@ $('#prompt-scene').onchange = () => {
     return;
   }
   currentPromptScene = next;
+  $('#gen-confirm').checked=false;
+  renderPricing(currentQuote);
   showPromptForCurrentScene();
 };
 $('#prompt-text').oninput = () => {
@@ -1475,12 +1536,12 @@ async function generateScene() {
   }
   const confirmed = window.confirm(
     `Отправить платный запрос в OpenRouter?\n\n` +
-    `Сцена: ${scene.id}\n` +
+    `Модель: ${chosenVideo()}\nСцена: ${scene.id}\n` +
     `Разрешение: ${resolution}\n` +
     `Длительность: ${scene.duration} с\n` +
-    `Оценка: $${estimate.toFixed(2)}\n` +
+    `Оценка: ${price(estimate)}\n` +
     `Лимит: $${maxUsd.toFixed(2)}\n` +
-    `Звук: ${scene.generate_audio ? 'нативный звук Grok' : 'без звука'}\n\n` +
+    `Звук: ${scene.generate_audio ? 'нативный звук модели' : 'без звука'}\n\n` +
     'Видео будет добавлено в материалы проекта.'
   );
   if (!confirmed) return;
@@ -1492,7 +1553,7 @@ async function generateScene() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         scene: scene.id,
-        revision: board?.revision,
+        revision: videoRevision, model: chosenVideo(), estimate,
         prompt: $('#prompt-text').value.trim(),
         resolution,
         max_usd: maxUsd,
@@ -1511,7 +1572,7 @@ async function generateScene() {
   }
 }
 
-$('#gen-resolution').onchange = updateGenerateState;
+$('#gen-resolution').onchange = () => {$('#gen-confirm').checked=false;renderPricing(currentQuote);updateGenerateState();};
 $('#gen-max-usd').oninput = updateGenerateState;
 $('#gen-confirm').onchange = updateGenerateState;
 $('#btn-generate').onclick = generateScene;
@@ -1552,7 +1613,7 @@ $('#btn-live-prices').onclick = async () => {
   setBusy(true);
   try {
     await loadQuote(true);
-    writeLog('Цены обновлены из OpenRouter.');
+    writeLog($('#video-status').textContent);
   } catch (error) {
     writeLog('ОШИБКА: ' + error.message);
   } finally {
@@ -1560,7 +1621,7 @@ $('#btn-live-prices').onclick = async () => {
   }
 };
 
-loadState().then(() => loadQuote(false)).catch(error => writeLog('Ошибка: ' + error.message));
+loadState().then(() => loadQuote(location.hash === '#video')).catch(error => writeLog('Ошибка: ' + error.message));
 </script>
 </body>
 </html>

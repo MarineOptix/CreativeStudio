@@ -21,6 +21,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import math
+import sys
+import video_catalog
 import json
 import os
 import time
@@ -194,7 +197,7 @@ def build_request(plan: dict, scene: dict, resolution: str,
                   aspect_ratio: str, audio: bool) -> dict:
     scene_audio = scene.get("generate_audio", audio)
     request = {
-        "model": plan["model"],
+        "model": scene.get("model", plan["model"]),
         "prompt": full_prompt(plan, scene),
         "duration": int(scene["duration"]),
         "resolution": resolution,
@@ -335,7 +338,7 @@ def poll_and_download(job_id: str, key: str, state_path: Path, state: dict,
 def cmd_quote(args: argparse.Namespace) -> int:
     plan_path = Path(args.plan).resolve()
     plan = load_plan(plan_path)
-    pricing, source = pricing_for(args.live)
+    models, source, _ = video_catalog.catalog(sys.modules[__name__], args.live)
     print(f"pricing source: {source}")
     print(f"model: {plan['model']}")
     print("")
@@ -349,7 +352,12 @@ def cmd_quote(args: argparse.Namespace) -> int:
                 plan.get("defaults", {}).get("aspect_ratio", "9:16"),
                 plan.get("defaults", {}).get("generate_audio", False),
             )
-            cost, _, _ = estimate(request, pricing)
+            try:
+                _, cost = video_catalog.quote(models.get(request["model"]), request)
+            except ValueError as exc:
+                parts.append(f"{scene['id']} unavailable: {exc}")
+                total = float("nan")
+                continue
             total += cost
             parts.append(f"{scene['id']}={cost:.4f}")
         marker = " (default)" if resolution == default_res else ""
@@ -375,12 +383,20 @@ def cmd_submit(args: argparse.Namespace) -> int:
 
     request = build_request(plan, scene, resolution, aspect_ratio, audio)
     audio = bool(request["generate_audio"])
-    pricing, source = pricing_for(not args.no_live_pricing)
-    estimate_usd, video_usd, image_usd = estimate(request, pricing)
+    if args.max_usd is not None and (not math.isfinite(args.max_usd) or args.max_usd <= 0):
+        return 2
+    try:
+        models, source, _ = video_catalog.catalog(sys.modules[__name__],
+                                                  not args.no_live_pricing, strict=True)
+        _, estimate_usd = video_catalog.quote(models.get(request["model"]), request)
+    except ValueError as exc:
+        print(f"REFUSED: {exc}")
+        return 2
+    print(f"model: {request['model']}")
     print(f"scene: {scene['id']}  duration: {request['duration']}s  "
           f"resolution: {resolution}  aspect: {aspect_ratio}  audio: {audio}")
     print(f"pricing source: {source}")
-    print(f"estimate: ${estimate_usd:.4f} (video ${video_usd:.4f} + image inputs ${image_usd:.4f})")
+    print(f"estimate: ${estimate_usd:.4f}")
     print(f"prompt: {request['prompt']}")
     if args.max_usd is None:
         print("")
@@ -436,7 +452,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
         "generation_id": response.get("generation_id"),
         "status": response.get("status", "pending"),
         "scene": scene["id"],
-        "model": plan["model"],
+        "model": request["model"],
         "resolution": resolution,
         "duration": request["duration"],
         "aspect_ratio": aspect_ratio,
