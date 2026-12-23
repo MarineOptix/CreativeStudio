@@ -1,0 +1,70 @@
+{
+  "id": "g10-company-viral-10s",
+  "brand": "passmuster",
+  "title": "Company viral - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g10-company-viral-10s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "text": "POV: you stopped hiring on vibes. All candidates checked. All tasks closed. Check the people before you hire."
+  },
+  "timeline": [
+    {
+      "id": "g10-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g10-company-viral-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; B2B end card added from 7s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.0,
+      "end": 10.0,
+      "note": "B2B end card: FOR SHIPPING COMPANIES / CHECK THE PEOPLE BEFORE YOU HIRE / passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 2.7,
+      "text": "POV: you stopped hiring on vibes."
+    },
+    {
+      "start": 2.85,
+      "end": 4.2,
+      "text": "All candidates checked."
+    },
+    {
+      "start": 4.3,
+      "end": 5.3,
+      "text": "All tasks closed."
+    },
+    {
+      "start": 5.4,
+      "end": 7.0,
+      "text": "Check the people before you hire."
+    }
+  ]
+}

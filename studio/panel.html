@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarineOptix Creative Studio</title>
+<style>
+:root{
+  --bg:#06132b; --panel:#0c204b; --blue:#1c3f94; --yellow:#f6c33b;
+  --text:#eef3ff; --muted:#9fb0d1; --line:rgba(255,255,255,.10);
+  --ok:#58d68d; --danger:#ff7b7b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,"Arial",sans-serif;
+  font-size:14px; line-height:1.45;
+  background:
+    radial-gradient(1100px 650px at 85% -10%, rgba(28,63,148,.5), transparent 60%),
+    radial-gradient(900px 520px at -10% 110%, rgba(246,195,59,.10), transparent 60%),
+    var(--bg);
+}
+a{color:var(--yellow)}
+.topbar{
+  display:flex; justify-content:space-between; align-items:center; gap:20px;
+  padding:18px 26px; border-bottom:1px solid var(--line);
+  background:rgba(6,19,43,.8); backdrop-filter:blur(10px);
+  position:sticky; top:0; z-index:10;
+}
+.brandline{display:flex; align-items:center; gap:14px; min-width:0}
+.flag{width:44px; height:30px; border-radius:4px; object-fit:cover; box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.eyebrow{font-size:10px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase}
+h1{font-size:19px; margin:2px 0 0; font-weight:700}
+h1 .slash{color:var(--muted); font-weight:400; margin:0 8px}
+h1 .sub{font-size:13px; color:var(--muted); font-weight:400}
+.pills{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+.pill{
+  font-size:11px; font-weight:700; letter-spacing:.04em;
+  padding:6px 10px; border-radius:999px; border:1px solid var(--line);
+  background:rgba(255,255,255,.04); white-space:nowrap;
+}
+.pill.draft{background:var(--yellow); color:var(--panel); border-color:transparent}
+.pill.voice{background:rgba(28,63,148,.7); border-color:rgba(120,160,255,.4)}
+.pill.ok{background:rgba(88,214,141,.16); border-color:rgba(88,214,141,.5); color:#a8f0c3}
+.pill.local{color:var(--muted)}
+.layout{
+  display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);
+  gap:18px; padding:22px 26px 30px; max-width:1500px; margin:0 auto;
+}
+.column{display:flex; flex-direction:column; gap:18px; min-width:0}
+.card{
+  background:linear-gradient(180deg, rgba(16,42,92,.88), rgba(12,32,75,.88));
+  border:1px solid var(--line); border-radius:18px; padding:18px;
+  box-shadow:0 18px 50px rgba(0,0,0,.18); min-width:0;
+}
+.card-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px}
+h2{font-size:15px; margin:0; font-weight:700}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.video-wrap{display:flex; justify-content:center; background:#020814; border-radius:14px; padding:12px; border:1px solid var(--line)}
+#preview,#generated-preview,#g4-final-preview,#g5-final-preview,#g6-final-preview{width:100%; max-width:380px; aspect-ratio:9/16; background:#000; border-radius:12px; object-fit:contain}
+.video-meta{display:flex; justify-content:space-between; gap:12px; margin-top:10px; font-size:12px}
+.notice{
+  margin-top:14px; padding:10px 12px; border-radius:10px;
+  border:1px solid rgba(246,195,59,.25); background:rgba(246,195,59,.08);
+  color:#f7d98b; font-size:12px;
+}
+.btn{
+  appearance:none; border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.06); color:var(--text);
+  border-radius:10px; padding:10px 12px; font:inherit; font-size:13px;
+  cursor:pointer; transition:background .15s, transform .05s;
+}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5; cursor:wait}
+.btn.primary{background:var(--yellow); color:var(--panel); border-color:transparent; font-weight:700}
+.btn.primary:hover{background:#ffd45a}
+.btn.ghost{background:transparent}
+.btn.small{padding:6px 10px; font-size:12px}
+.actions{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.actions .wide{grid-column:1/-1}
+.log{
+  background:#020814; border:1px solid var(--line); border-radius:12px;
+  padding:12px; margin:14px 0 0; font-family:Consolas,"Cascadia Code",monospace;
+  font-size:11.5px; line-height:1.5; color:#b9c9ea;
+  white-space:pre-wrap; max-height:220px; overflow:auto;
+}
+.timeline-bar{display:flex; gap:6px; height:62px; margin-bottom:14px}
+.seg{
+  flex-grow:1; flex-basis:0; min-width:0; border-radius:10px; padding:8px 10px;
+  border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(180deg,#1c3f94,#102a5c);
+  display:flex; flex-direction:column; justify-content:center; overflow:hidden;
+}
+.seg strong{font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.seg small{color:#c7d5f3; font-size:10px; white-space:nowrap}
+.timeline-list{display:grid; gap:10px}
+.scene-item{
+  display:grid; grid-template-columns:84px minmax(0,1fr); gap:12px;
+  padding:11px; border:1px solid var(--line); border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+.scene-time{font-family:Consolas,monospace; color:var(--yellow); font-size:12px; white-space:nowrap}
+.captions{display:grid; gap:8px}
+.caption-row{
+  display:grid; grid-template-columns:74px minmax(0,1fr); gap:10px;
+  padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.025);
+  border:1px solid var(--line); font-size:13px;
+}
+.caption-time{font-family:Consolas,monospace; color:var(--yellow); font-size:12px}
+.prompt-controls{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap}
+.select,.prompt-input{
+  font:inherit; color:var(--text); background:#061633;
+  border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:10px;
+}
+.select{flex:1; min-width:150px}
+.prompt-input{
+  width:100%; resize:vertical; min-height:210px;
+  font-family:Consolas,"Cascadia Code",monospace; font-size:12px; line-height:1.5;
+}
+.select:focus,.prompt-input:focus{outline:1px solid var(--yellow)}
+.prompt-actions{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px}
+.input{
+  font:inherit; color:var(--text); background:#061633;
+  border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:10px; width:100%;
+}
+.gen-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px}
+.gen-grid label{display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted)}
+.check{display:flex; align-items:flex-start; gap:8px; margin:12px 0; font-size:12px; color:var(--muted)}
+.check input{margin-top:2px}
+#btn-generate{width:100%}
+#pricing{overflow-x:auto}
+#pricing th,#pricing td{white-space:nowrap}
+table{border-collapse:collapse; width:100%; font-size:12.5px}
+th,td{padding:7px 6px; border-bottom:1px solid var(--line); text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em}
+tr.default td{background:rgba(246,195,59,.08)}
+.tag{
+  display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px;
+  background:var(--yellow); color:var(--panel); font-size:10px; font-weight:700;
+}
+.empty{color:var(--muted); font-size:12px}
+details.prompt{
+  border:1px solid var(--line); border-radius:10px; padding:8px 10px;
+  margin:8px 0; background:rgba(255,255,255,.02);
+}
+details.prompt summary{cursor:pointer; font-weight:600}
+details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
+.danger{color:var(--danger)}
+.footer{text-align:center; color:var(--muted); font-size:11px; padding:0 20px 26px}
+@media(max-width:1000px){
+  .layout{grid-template-columns:1fr; padding:16px}
+  .topbar{position:static; flex-direction:column; align-items:flex-start}
+  .pills{justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brandline">
+    <img id="brand-flag" class="flag" alt="Blue Peter">
+    <div>
+      <div class="eyebrow">MarineOptix Creative Studio</div>
+      <h1><span id="brand-name">PassMuster</span><span class="slash">/</span><span class="sub">локальная панель</span></h1>
+    </div>
+  </div>
+  <div class="pills">
+    <span id="pill-status" class="pill draft">DRAFT</span>
+    <span id="pill-voice" class="pill voice">VOICE PENDING</span>
+    <span class="pill local">LOCAL · OFFLINE BUILD</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="column">
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h2 id="job-title">Pilot C — Your next contract</h2>
+          <p class="muted small" id="job-sub">Загрузка…</p>
+        </div>
+        <a id="download-link" class="btn ghost small" download>Скачать MP4</a>
+      </div>
+      <div class="video-wrap">
+        <video id="preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="output-meta" class="muted">Загрузка…</span>
+        <a id="sheet-link" class="link small" target="_blank" rel="noreferrer">Контрольный лист</a>
+      </div>
+      <div class="notice">
+        Черновик: исходники пока черновые, в кадре горит <b>DRAFT</b>.
+        Голос Gemini/Kore уже добавлен. Production и публикации не затрагиваются.
+      </div>
+    </article>
+
+    <article class="card" id="generated-card" style="display:none">
+      <div class="card-head">
+        <h2>Сгенерированный клип (сырой)</h2>
+        <span id="generated-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="generated-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="generated-name" class="muted small"></span>
+        <a id="generated-download" class="link small" download>Скачать</a>
+      </div>
+      <div class="notice">
+        Это исходник из OpenRouter. Субтитры, финальная заставка и финальная
+        озвучка добавляются в отдельной финальной сборке.
+      </div>
+    </article>
+
+    <article class="card" id="g4-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g4 — Gemini/Kore + экран</h2>
+        <span id="g4-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g4-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g4-final-name" class="muted small"></span>
+        <a id="g4-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g5-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g5 — промо компании / Gemini</h2>
+        <span id="g5-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g5-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g5-final-name" class="muted small"></span>
+        <a id="g5-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g6-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g6 — вирусный POV / Gemini</h2>
+        <span id="g6-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g6-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g6-final-name" class="muted small"></span>
+        <a id="g6-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g7-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g7 — B2B флот / Gemini</h2>
+        <span id="g7-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g7-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g7-final-name" class="muted small"></span>
+        <a id="g7-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g8-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g8 — B2B проверка / Gemini</h2>
+        <span id="g8-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g8-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g8-final-name" class="muted small"></span>
+        <a id="g8-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g9-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g9 — B2B офис / Gemini</h2>
+        <span id="g9-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g9-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g9-final-name" class="muted small"></span>
+        <a id="g9-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card" id="g10-final-card" style="display:none">
+      <div class="card-head">
+        <h2>Финальный g10 — B2B офис / Gemini</h2>
+        <span id="g10-final-meta" class="muted small"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="g10-final-preview" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="video-meta">
+        <span id="g10-final-name" class="muted small"></span>
+        <a id="g10-final-download" class="link small" download>Скачать</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Таймлайн</h2>
+        <span id="timeline-total" class="muted small"></span>
+      </div>
+      <div id="timeline-bar" class="timeline-bar"></div>
+      <div id="timeline-list" class="timeline-list"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Субтитры</h2>
+        <span class="muted small">расчётные тайминги</span>
+      </div>
+      <div id="captions" class="captions"></div>
+    </article>
+  </section>
+
+  <aside class="column">
+    <article class="card">
+      <div class="card-head"><h2>Действия</h2></div>
+      <div class="actions">
+        <button id="btn-rebuild" class="btn primary">Пересобрать локально</button>
+        <button id="btn-check" class="btn">Проверить MP4</button>
+        <button id="btn-endcard" class="btn">Эндкард + пересборка</button>
+        <button id="btn-refresh" class="btn ghost">Обновить</button>
+        <button id="btn-build-g4" class="btn wide">Собрать финал g4: субтитры + экран</button>
+        <button id="btn-build-g5" class="btn wide">Собрать финал g5: субтитры + экран</button>
+        <button id="btn-build-g6" class="btn wide">Собрать финал g6: субтитры + экран</button>
+        <button id="btn-build-g7" class="btn wide">Собрать финал g7: B2B флот + голос</button>
+        <button id="btn-build-g8" class="btn wide">Собрать финал g8: B2B проверка + голос</button>
+        <button id="btn-build-g9" class="btn wide">Собрать финал g9: B2B офис + голос</button>
+        <button id="btn-build-g10" class="btn wide">Собрать финал g10: B2B вирусный + голос</button>
+      </div>
+      <pre id="log" class="log">Готово. Платные API из панели не вызываются.</pre>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Стоимость Grok</h2>
+        <button id="btn-live-prices" class="btn ghost small">Обновить цены</button>
+      </div>
+      <div id="pricing">Загрузка…</div>
+      <p class="muted small" style="margin-top:10px">
+        Ключи: OpenRouter <strong id="key-state">проверяется…</strong> ·
+        Gemini <strong id="gemini-state">проверяется…</strong>.
+        Платный запуск — в блоке «Генерация через OpenRouter» после подтверждения лимита.
+      </p>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h2>Журнал расходов</h2></div>
+      <div id="ledger"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Промпт для генерации</h2>
+        <span id="prompt-status" class="muted small"></span>
+      </div>
+      <div class="prompt-controls">
+        <select id="prompt-scene" class="select"></select>
+        <button id="btn-save-prompt" class="btn primary small">Сохранить</button>
+        <button id="btn-reset-prompt" class="btn ghost small">Сбросить</button>
+      </div>
+      <textarea id="prompt-text" class="prompt-input" rows="9" spellcheck="false"
+                placeholder="Введите промпт для выбранной сцены…"></textarea>
+      <div class="prompt-actions">
+        <button id="btn-copy-prompt" class="btn ghost small">Скопировать</button>
+        <span id="prompt-cost" class="muted small"></span>
+      </div>
+      <p class="muted small" style="margin-top:8px">
+        Полный промпт, который уйдёт в OpenRouter. Общий блок уже включён.
+        Платный запуск — ниже, после указания лимита.
+      </p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Генерация через OpenRouter</h2>
+        <span id="gen-audio-badge" class="pill voice">ЗВУК GROK</span>
+      </div>
+      <div class="gen-grid">
+        <label>Разрешение
+          <select id="gen-resolution" class="select">
+            <option value="480p">480p</option>
+            <option value="720p" selected>720p</option>
+            <option value="1080p">1080p</option>
+          </select>
+        </label>
+        <label>Лимит, USD
+          <input id="gen-max-usd" class="input" type="number" min="0" step="0.01"
+                 placeholder="например 0.35" inputmode="decimal">
+        </label>
+      </div>
+      <div id="gen-estimate" class="small muted"></div>
+      <label class="check">
+        <input id="gen-confirm" type="checkbox">
+        <span>Я подтверждаю платный вызов и указанный лимит</span>
+      </label>
+      <button id="btn-generate" class="btn primary" disabled>Сгенерировать сцену</button>
+      <p class="small muted" style="margin-top:10px">
+        Отправляется выбранный промпт в Grok Imagine Video 1.5 Lite.
+        Голос — нативный звук Grok, не Kore. Ключ берётся из локального .env.
+        Генерация может занять несколько минут.
+      </p>
+    </article>
+  </aside>
+</main>
+
+<footer class="footer">
+  MarineOptix Creative Studio · локально · сборка без сети · платные вызовы только после согласования лимита
+</footer>
+
+<script>
+const $ = (selector) => document.querySelector(selector);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { cache: 'no-store', ...options });
+  const text = await response.text();
+  let data;
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
+  if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+  return data;
+}
+
+function writeLog(text) {
+  const el = $('#log');
+  el.textContent = text;
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderTimeline(data) {
+  const timeline = data.timeline || [];
+  $('#timeline-total').textContent = `${Number(data.job.format.duration).toFixed(1)} с · ${timeline.length} сцен`;
+  $('#timeline-bar').innerHTML = timeline.map((entry) => {
+    const duration = Number(entry.end) - Number(entry.start);
+    const label = String(entry.id || '').replace(/^s\d+-/, '');
+    return `<div class="seg" style="flex:${duration}">
+      <strong>${esc(label)}</strong><small>${Number(entry.start).toFixed(1)}–${Number(entry.end).toFixed(1)} с</small>
+    </div>`;
+  }).join('');
+  $('#timeline-list').innerHTML = timeline.map((entry) => {
+    const source = entry.source ? String(entry.source).split('/').pop() : '—';
+    const range = entry.source_in !== undefined
+      ? ` · in ${entry.source_in} / out ${entry.source_out}` : '';
+    return `<div class="scene-item">
+      <div class="scene-time">${Number(entry.start).toFixed(1)}–${Number(entry.end).toFixed(1)} с</div>
+      <div>
+        <strong>${esc(entry.id)}</strong> <span class="muted small">${esc(entry.kind)}</span>
+        <div class="muted small">${esc(source)}${esc(range)}</div>
+        ${entry.note ? `<div class="muted small" style="margin-top:4px">${esc(entry.note)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderCaptions(data) {
+  const captions = data.captions || [];
+  $('#captions').innerHTML = captions.length
+    ? captions.map((caption) => `<div class="caption-row">
+        <span class="caption-time">${Number(caption.start).toFixed(1)}–${Number(caption.end).toFixed(1)}</span>
+        <span>${esc(caption.text)}</span>
+      </div>`).join('')
+    : '<p class="empty">Субтитров нет.</p>';
+}
+
+function renderGenerated(data) {
+  const items = data.generated || [];
+  const card = document.getElementById('generated-card');
+  const video = document.getElementById('generated-preview');
+  if (!items.length) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const item = items[0];
+  const source = item.url + '?v=' + item.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('generated-meta').textContent =
+    `${item.mtime} · ${(item.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('generated-name').textContent = item.name;
+  document.getElementById('generated-download').href = item.url;
+}
+
+function renderG4Final(data) {
+  const info = data.g4_final || {};
+  const card = document.getElementById('g4-final-card');
+  const video = document.getElementById('g4-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g4-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g4-final-name').textContent = 'g4-promotion-10s.mp4';
+  document.getElementById('g4-final-download').href = info.url;
+}
+
+function renderG5Final(data) {
+  const info = data.g5_final || {};
+  const card = document.getElementById('g5-final-card');
+  const video = document.getElementById('g5-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g5-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g5-final-name').textContent = 'g5-company-promo-10s.mp4';
+  document.getElementById('g5-final-download').href = info.url;
+}
+
+function renderG6Final(data) {
+  const info = data.g6_final || {};
+  const card = document.getElementById('g6-final-card');
+  const video = document.getElementById('g6-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g6-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g6-final-name').textContent = 'g6-viral-promotion-10s.mp4';
+  document.getElementById('g6-final-download').href = info.url;
+}
+
+function renderG7Final(data) {
+  const info = data.g7_final || {};
+  const card = document.getElementById('g7-final-card');
+  const video = document.getElementById('g7-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g7-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g7-final-name').textContent = 'g7-company-fleet-15s.mp4';
+  document.getElementById('g7-final-download').href = info.url;
+}
+
+function renderG8Final(data) {
+  const info = data.g8_final || {};
+  const card = document.getElementById('g8-final-card');
+  const video = document.getElementById('g8-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g8-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g8-final-name').textContent = 'g8-company-check-10s.mp4';
+  document.getElementById('g8-final-download').href = info.url;
+}
+
+function renderG9Final(data) {
+  const info = data.g9_final || {};
+  const card = document.getElementById('g9-final-card');
+  const video = document.getElementById('g9-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g9-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g9-final-name').textContent = 'g9-company-office-10s.mp4';
+  document.getElementById('g9-final-download').href = info.url;
+}
+
+function renderG10Final(data) {
+  const info = data.g10_final || {};
+  const card = document.getElementById('g10-final-card');
+  const video = document.getElementById('g10-final-preview');
+  if (!info.exists) {
+    card.style.display = 'none';
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    return;
+  }
+  card.style.display = '';
+  const source = info.url + '?v=' + info.mtime_ns;
+  if (video.dataset.src !== source) {
+    video.dataset.src = source;
+    video.src = source;
+    video.load();
+  }
+  document.getElementById('g10-final-meta').textContent =
+    `${info.mtime} · ${(info.size_bytes / 1048576).toFixed(2)} МБ`;
+  document.getElementById('g10-final-name').textContent = 'g10-company-viral-10s.mp4';
+  document.getElementById('g10-final-download').href = info.url;
+}
+
+function renderLedger(ledger) {
+  if (!ledger || !ledger.length) {
+    $('#ledger').innerHTML = '<p class="empty">Платных вызовов ещё не было.</p>';
+    return;
+  }
+  const rows = ledger.map((row) => `<tr>
+    <td>${esc(String(row.time || '').replace('T', ' ').slice(0, 19))}</td>
+    <td>${esc(row.scene || '')}</td>
+    <td>${esc(row.resolution || '')}</td>
+    <td>${row.usage_cost_usd != null ? '$' + Number(row.usage_cost_usd).toFixed(4) : '—'}</td>
+  </tr>`).join('');
+  $('#ledger').innerHTML = `<table>
+    <thead><tr><th>Время</th><th>Сцена</th><th>Разр.</th><th>Стоимость</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+let currentPlan = null;
+let currentQuote = null;
+let currentPromptScene = null;
+let promptDirty = false;
+let keyConfigured = false;
+
+function currentScene() {
+  if (!currentPlan || !currentPlan.scenes) return null;
+  return currentPlan.scenes.find((scene) => scene.id === currentPromptScene) || null;
+}
+
+function updatePromptCost() {
+  const el = $('#prompt-cost');
+  if (!currentQuote || !currentPromptScene) { el.textContent = ''; return; }
+  const row = currentQuote.resolutions[currentQuote.default];
+  const cost = row ? row[currentPromptScene] : null;
+  el.textContent = cost == null ? '' : `Оценка ${currentQuote.default}: $${Number(cost).toFixed(2)}`;
+}
+
+function showPromptForCurrentScene() {
+  const scene = currentScene();
+  const textarea = $('#prompt-text');
+  if (!scene) {
+    textarea.value = '';
+    textarea.disabled = true;
+    return;
+  }
+  textarea.disabled = false;
+  textarea.value = scene.display_prompt || scene.prompt_override
+    || [currentPlan.common_block, scene.prompt].filter(Boolean).join(' ').trim();
+  promptDirty = false;
+  $('#prompt-status').textContent = scene.has_override ? 'свой промпт' : 'базовый';
+  updatePromptCost();
+  updateGenerateState();
+}
+
+function renderPromptEditor(plan) {
+  currentPlan = plan;
+  const select = $('#prompt-scene');
+  const textarea = $('#prompt-text');
+  if (!plan || !plan.scenes || !plan.scenes.length) {
+    select.innerHTML = '';
+    textarea.value = '';
+    textarea.disabled = true;
+    $('#prompt-status').textContent = '';
+    $('#prompt-cost').textContent = '';
+    return;
+  }
+  const ids = plan.scenes.map((scene) => scene.id);
+  if (!currentPromptScene || !ids.includes(currentPromptScene)) currentPromptScene = ids[0];
+  select.innerHTML = plan.scenes.map((scene) =>
+    `<option value="${esc(scene.id)}">${esc(scene.id)} · ${esc(scene.duration)} с${scene.generate_audio ? ' · звук' : ''}</option>`).join('');
+  select.value = currentPromptScene;
+  showPromptForCurrentScene();
+}
+
+function estimateForCurrent() {
+  if (!currentQuote || !currentPromptScene) return null;
+  const resolution = $('#gen-resolution').value || currentQuote.default;
+  const row = currentQuote.resolutions[resolution];
+  if (!row || row[currentPromptScene] == null) return null;
+  return Number(row[currentPromptScene]);
+}
+
+function updateGenerateState() {
+  const scene = currentScene();
+  const estimate = estimateForCurrent();
+  const resolution = $('#gen-resolution').value;
+  const maxUsd = parseFloat($('#gen-max-usd').value);
+  const confirmed = $('#gen-confirm').checked;
+  const audio = !!(scene && scene.generate_audio);
+  const badge = $('#gen-audio-badge');
+  if (badge) {
+    badge.textContent = audio ? 'ЗВУК GROK' : 'БЕЗ ЗВУКА';
+    badge.className = 'pill ' + (audio ? 'voice' : 'local');
+  }
+  let hint = scene && estimate != null
+    ? `Оценка: $${Number(estimate).toFixed(2)} · ${resolution} · ${scene.duration} с · ${audio ? 'звук Grok' : 'без звука'}`
+    : 'Выберите сцену и разрешение.';
+  if (!keyConfigured) hint += ' · ключ OpenRouter не задан';
+  const estimateElement = document.getElementById('gen-estimate');
+  if (estimateElement) estimateElement.textContent = hint;
+  const can = !!scene && keyConfigured && confirmed
+    && $('#prompt-text').value.trim().length > 0
+    && Number.isFinite(maxUsd) && estimate != null
+    && maxUsd + 1e-9 >= estimate && !busy;
+  document.getElementById('btn-generate').disabled = !can;
+}
+
+function renderPricing(data) {
+  const scenes = data.scenes || [];
+  const resolutions = data.resolutions || {};
+  const head = `<tr><th>Разрешение</th>${scenes.map((scene) => `<th>${esc(scene.id)}</th>`).join('')}<th>Итого</th></tr>`;
+  const rows = Object.keys(resolutions).map((resolution) => {
+    const row = resolutions[resolution];
+    const isDefault = resolution === data.default;
+    const cells = scenes.map((scene) => `<td>$${Number(row[scene.id]).toFixed(2)}</td>`).join('');
+    return `<tr class="${isDefault ? 'default' : ''}">
+      <td>${esc(resolution)}${isDefault ? ' <span class="tag">по умолчанию</span>' : ''}</td>
+      ${cells}<td><strong>$${Number(row.total).toFixed(2)}</strong></td>
+    </tr>`;
+  }).join('');
+  $('#pricing').innerHTML = `<p class="small muted">Источник: ${esc(data.source)}</p>
+    <table><thead>${head}</thead><tbody>${rows}</tbody></table>
+    <p class="small muted" style="margin-top:10px">
+      Плюс $0.01 за каждое входное изображение. Итог сверяется с usage.cost после генерации.
+    </p>`;
+}
+
+async function loadQuote(live = false) {
+  try {
+    const data = await api('/api/quote?live=' + (live ? '1' : '0'));
+    currentQuote = data;
+    renderPricing(data);
+    updatePromptCost();
+    updateGenerateState();
+  } catch (error) {
+    $('#pricing').innerHTML = `<p class="danger">${esc(error.message)}</p>`;
+    throw error;
+  }
+}
+
+async function loadState() {
+  const data = await api('/api/state');
+  document.title = `${data.brand.name} · Creative Studio`;
+  $('#brand-name').textContent = data.brand.name;
+  const flag = $('#brand-flag');
+  if (data.flag_url) { flag.src = data.flag_url; flag.style.display = ''; }
+  else { flag.style.display = 'none'; }
+
+  $('#job-title').textContent = data.job.title;
+  $('#job-sub').textContent = `${Number(data.job.format.duration).toFixed(1)} с · ${data.job.format.width}×${data.job.format.height} · ${data.job.format.fps} fps · H.264/AAC`;
+
+  const statusPill = $('#pill-status');
+  statusPill.textContent = data.job.status === 'draft' ? 'DRAFT' : 'FINAL';
+  statusPill.className = 'pill ' + (data.job.status === 'draft' ? 'draft' : 'ok');
+
+  const hasVoice = !!(data.voiceover && data.voiceover.file);
+  const voicePill = $('#pill-voice');
+  voicePill.textContent = hasVoice ? 'VOICE READY' : 'VOICE PENDING';
+  voicePill.className = 'pill ' + (hasVoice ? 'ok' : 'voice');
+
+  const video = $('#preview');
+  if (data.output.exists) {
+    const source = data.output.url + '?v=' + data.output.mtime_ns;
+    if (video.dataset.src !== source) {
+      video.dataset.src = source;
+      video.src = source;
+      video.load();
+    }
+    $('#output-meta').textContent = `${data.output.mtime} · ${(data.output.size_bytes / 1048576).toFixed(2)} МБ`;
+    $('#download-link').href = data.output.url;
+    $('#download-link').style.display = '';
+  } else {
+    video.removeAttribute('src');
+    video.dataset.src = '';
+    video.load();
+    $('#output-meta').textContent = 'MP4 ещё не собран';
+    $('#download-link').style.display = 'none';
+  }
+
+  const sheet = $('#sheet-link');
+  if (data.sheet_url) { sheet.href = data.sheet_url; sheet.style.display = ''; }
+  else { sheet.style.display = 'none'; }
+
+  keyConfigured = !!data.openrouter_configured;
+  $('#key-state').textContent = keyConfigured ? 'задан' : 'не задан';
+  document.getElementById('gemini-state').textContent =
+    data.gemini_configured ? 'задан' : 'не задан';
+  renderGenerated(data);
+  renderG4Final(data);
+  renderG5Final(data);
+  renderG6Final(data);
+  renderG7Final(data);
+  renderG8Final(data);
+  renderG9Final(data);
+  renderG10Final(data);
+  renderTimeline(data);
+  renderCaptions(data);
+  renderLedger(data.ledger);
+  renderPromptEditor(data.plan);
+  updateGenerateState();
+}
+
+let busy = false;
+const actionIds = [
+  'btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'btn-build-g4', 'btn-build-g5', 'btn-build-g6', 'btn-build-g7', 'btn-build-g8', 'btn-build-g9', 'btn-build-g10', 'btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
+];
+function setBusy(value) {
+  busy = value;
+  actionIds.forEach((id) => {
+    const button = document.getElementById(id);
+    if (button) button.disabled = value;
+  });
+  updateGenerateState();
+}
+
+async function runAction(path, label) {
+  if (busy) return;
+  setBusy(true);
+  writeLog(`> ${label}\n…`);
+  try {
+    const result = await api(path, { method: 'POST' });
+    const suffix = result.returncode !== 0 ? `\n[exit code: ${result.returncode}]` : '';
+    writeLog(`> ${label}\n\n${result.output || (result.returncode === 0 ? 'Готово.' : 'Ошибка.')}${suffix}`);
+    await loadState();
+  } catch (error) {
+    writeLog(`> ${label}\n\nОШИБКА: ${error.message}`);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function savePrompt(clear) {
+  if (busy) return;
+  const scene = currentScene();
+  if (!scene) return;
+  const value = clear ? '' : $('#prompt-text').value.trim();
+  if (!clear && !value) {
+    writeLog('Промпт пустой. Введите текст или нажмите «Сбросить».');
+    return;
+  }
+  setBusy(true);
+  try {
+    await api('/api/prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scene: scene.id, prompt: value })
+    });
+    promptDirty = false;
+    await loadState();
+    await loadQuote(false).catch(() => {});
+    writeLog(clear
+      ? `Промпт сцены ${scene.id} сброшен к базовому.`
+      : `Промпт сцены ${scene.id} сохранён.`);
+  } catch (error) {
+    writeLog('ОШИБКА: ' + error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('#prompt-scene').onchange = () => {
+  const next = $('#prompt-scene').value;
+  if (promptDirty && !window.confirm('Несохранённые изменения промпта будут потеряны. Продолжить?')) {
+    $('#prompt-scene').value = currentPromptScene;
+    return;
+  }
+  currentPromptScene = next;
+  showPromptForCurrentScene();
+};
+$('#prompt-text').oninput = () => {
+  promptDirty = true;
+  $('#prompt-status').textContent = 'не сохранён';
+  updateGenerateState();
+};
+
+async function generateScene() {
+  if (busy) return;
+  const scene = currentScene();
+  if (!scene) return;
+  const resolution = $('#gen-resolution').value;
+  const maxUsd = parseFloat($('#gen-max-usd').value);
+  const estimate = estimateForCurrent();
+  if (!Number.isFinite(maxUsd) || estimate == null || maxUsd + 1e-9 < estimate) {
+    writeLog('Укажите лимит не меньше оценки.');
+    return;
+  }
+  const confirmed = window.confirm(
+    `Отправить платный запрос в OpenRouter?\n\n` +
+    `Сцена: ${scene.id}\n` +
+    `Разрешение: ${resolution}\n` +
+    `Длительность: ${scene.duration} с\n` +
+    `Оценка: $${estimate.toFixed(2)}\n` +
+    `Лимит: $${maxUsd.toFixed(2)}\n` +
+    `Звук: ${scene.generate_audio ? 'нативный звук Grok' : 'без звука'}\n\n` +
+    'Ключ должен быть задан локально в .env.'
+  );
+  if (!confirmed) return;
+  setBusy(true);
+  writeLog(`> Генерация ${scene.id} через OpenRouter\n…`);
+  try {
+    const result = await api('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scene: scene.id,
+        prompt: $('#prompt-text').value.trim(),
+        resolution,
+        max_usd: maxUsd,
+        confirm: true
+      })
+    });
+    const code = result.returncode;
+    writeLog(`> Генерация ${scene.id}\n\n${result.output || ''}${code !== 0 ? `\n[exit code: ${code}]` : ''}`);
+    await loadState();
+    await loadQuote(false).catch(() => {});
+  } catch (error) {
+    writeLog(`> Генерация ${scene.id}\n\nОШИБКА: ${error.message}`);
+  } finally {
+    $('#gen-confirm').checked = false;
+    setBusy(false);
+  }
+}
+
+$('#gen-resolution').onchange = updateGenerateState;
+$('#gen-max-usd').oninput = updateGenerateState;
+$('#gen-confirm').onchange = updateGenerateState;
+$('#btn-generate').onclick = generateScene;
+$('#btn-save-prompt').onclick = () => savePrompt(false);
+$('#btn-reset-prompt').onclick = () => {
+  if (window.confirm('Сбросить промпт выбранной сцены к базовому?')) savePrompt(true);
+};
+$('#btn-copy-prompt').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('#prompt-text').value);
+    writeLog('Промпт скопирован в буфер обмена.');
+  } catch (error) {
+    writeLog('Не удалось скопировать промпт: ' + error.message);
+  }
+};
+
+$('#btn-rebuild').onclick = () => runAction('/api/rebuild', 'python studio\\build.py jobs\\pilot-c-15s\\job.json');
+$('#btn-check').onclick = () => runAction('/api/check', 'python studio\\check.py jobs\\pilot-c-15s\\job.json');
+$('#btn-endcard').onclick = () => runAction('/api/endcard', 'python studio\\make_endcard.py + build.py');
+$('#btn-build-g4').onclick = () => runAction('/api/build-g4', 'python studio\\build.py jobs\\g4-promotion\\job.json');
+$('#btn-build-g5').onclick = () => runAction('/api/build-g5', 'python studio\\build.py jobs\\g5-promo\\job.json');
+$('#btn-build-g6').onclick = () => runAction('/api/build-g6', 'python studio\\build.py jobs\\g6-viral\\job.json');
+$('#btn-build-g7').onclick = () => runAction('/api/build-g7', 'python studio\\build.py jobs\\g7-company-fleet\\job.json');
+$('#btn-build-g8').onclick = () => runAction('/api/build-g8', 'python studio\\build.py jobs\\g8-company-check\\job.json');
+$('#btn-build-g9').onclick = () => runAction('/api/build-g9', 'python studio\\build.py jobs\\g9-company-office\\job.json');
+$('#btn-build-g10').onclick = () => runAction('/api/build-g10', 'python studio\\build.py jobs\\g10-company-viral\\job.json');
+
+$('#btn-refresh').onclick = async () => {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await loadState();
+    await loadQuote(false);
+    writeLog('Состояние и цены обновлены.');
+  } catch (error) {
+    writeLog('ОШИБКА: ' + error.message);
+  } finally {
+    setBusy(false);
+  }
+};
+
+$('#btn-live-prices').onclick = async () => {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await loadQuote(true);
+    writeLog('Цены обновлены из OpenRouter.');
+  } catch (error) {
+    writeLog('ОШИБКА: ' + error.message);
+  } finally {
+    setBusy(false);
+  }
+};
+
+Promise.all([
+  loadState(),
+  loadQuote(false).catch(() => {})
+]).catch((error) => writeLog('ОШИБКА: ' + error.message));
+</script>
+</body>
+</html>

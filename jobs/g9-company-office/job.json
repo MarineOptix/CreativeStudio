@@ -1,0 +1,70 @@
+{
+  "id": "g9-company-office-10s",
+  "brand": "passmuster",
+  "title": "Company office - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g9-company-office-10s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "text": "Interviews happen on board. Checks happen in your office. PassMuster: all candidates checked. Check the people before you hire."
+  },
+  "timeline": [
+    {
+      "id": "g9-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g9-company-office-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; B2B end card added from 7s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.0,
+      "end": 10.0,
+      "note": "B2B end card: FOR SHIPPING COMPANIES / CHECK THE PEOPLE BEFORE YOU HIRE / passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 1.5,
+      "text": "Interviews happen on board."
+    },
+    {
+      "start": 1.65,
+      "end": 3.4,
+      "text": "Checks happen in your office."
+    },
+    {
+      "start": 3.55,
+      "end": 5.8,
+      "text": "PassMuster: all candidates checked."
+    },
+    {
+      "start": 5.95,
+      "end": 7.0,
+      "text": "Check the people before you hire."
+    }
+  ]
+}

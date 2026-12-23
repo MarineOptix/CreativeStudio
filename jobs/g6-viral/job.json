@@ -1,0 +1,65 @@
+{
+  "id": "g6-viral-10s",
+  "brand": "passmuster",
+  "title": "Viral promotion - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g6-viral-promotion-10s.mp4",
+  "draft_badge": null,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "note": "Gemini/Kore; owner approved the voice.",
+    "text": "He practised with Pass Muster AI, passed the interview, and got a good job. Now he's rich, happy, and living his dream."
+  },
+  "timeline": [
+    {
+      "id": "g6-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g6-viral-promotion-silent-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter silent Grok output, 720x1280 24fps; converted to 25fps."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.0,
+      "end": 10.0,
+      "note": "Same PassMuster end card: Blue Peter flag, brand and passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 2.5,
+      "text": "He practised with PassMuster AI."
+    },
+    {
+      "start": 2.55,
+      "end": 4.9,
+      "text": "Passed the interview. Got a good job."
+    },
+    {
+      "start": 5.05,
+      "end": 7.0,
+      "text": "Now he's rich, happy, and living his dream."
+    }
+  ]
+}

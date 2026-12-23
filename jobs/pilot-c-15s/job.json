@@ -1,0 +1,111 @@
+{
+  "id": "pilot-c-15s",
+  "brand": "passmuster",
+  "title": "Pilot C - Your next contract",
+  "status": "draft",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 15.0
+  },
+  "output": "../../output/pilot-c-15s-DRAFT.mp4",
+  "draft_badge": "DRAFT",
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "text": "Your next contract. Your next promotion. Your next opportunity. It all starts with an interview. Prepare with PassMuster AI. Try it free today."
+  },
+  "timeline": [
+    {
+      "id": "s1-port",
+      "kind": "video",
+      "start": 0.0,
+      "end": 5.0,
+      "source": "../../library/passmuster/grok/grok-v3-port-bridge-bow.mp4",
+      "source_in": 0.0,
+      "source_out": 3.0,
+      "crop": {
+        "x": 250,
+        "y": 0,
+        "w": 270,
+        "h": 480
+      },
+      "note": "Draft stand-in. 848x480 landscape source with baked-in brand card later; crop is 270x480, upscaled."
+    },
+    {
+      "id": "s2-bridge",
+      "kind": "video",
+      "start": 5.0,
+      "end": 10.0,
+      "source": "../../library/passmuster/grok/grok-v3-port-bridge-bow.mp4",
+      "source_in": 4.2,
+      "source_out": 7.9,
+      "crop": {
+        "x": 310,
+        "y": 0,
+        "w": 270,
+        "h": 480
+      },
+      "note": "Draft stand-in. Uncovered head, three stripes, hands out of frame. Long sleeves differ from the 9:16 prompt."
+    },
+    {
+      "id": "s3-bow",
+      "kind": "video",
+      "start": 10.0,
+      "end": 12.0,
+      "source": "../../library/passmuster/grok/grok-v3-port-bridge-bow.mp4",
+      "source_in": 8.6,
+      "source_out": 9.85,
+      "crop": {
+        "x": 289,
+        "y": 0,
+        "w": 270,
+        "h": 480
+      },
+      "note": "Draft stand-in. Ends before the baked-in PassMuster overlay begins."
+    },
+    {
+      "id": "endcard",
+      "kind": "image",
+      "start": 12.0,
+      "end": 15.0,
+      "source": "endcard.png",
+      "note": "Rendered locally by studio/make_endcard.py."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.05,
+      "end": 1.25,
+      "text": "Your next contract."
+    },
+    {
+      "start": 1.25,
+      "end": 2.95,
+      "text": "Your next promotion."
+    },
+    {
+      "start": 2.95,
+      "end": 4.75,
+      "text": "Your next opportunity."
+    },
+    {
+      "start": 5.05,
+      "end": 6.55,
+      "text": "It all starts with an interview."
+    },
+    {
+      "start": 6.55,
+      "end": 7.75,
+      "text": "Prepare with PassMuster AI."
+    },
+    {
+      "start": 7.95,
+      "end": 10.2,
+      "text": "Try it free today."
+    }
+  ]
+}

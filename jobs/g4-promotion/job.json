@@ -1,0 +1,66 @@
+{
+  "id": "g4-promotion-10s",
+  "brand": "passmuster",
+  "title": "Promotion - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g4-promotion-10s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "note": "Gemini/Kore; replaced native Grok audio.",
+    "text": "Your next promotion starts with the interview. Prepare with PassMuster AI. Try two questions free."
+  },
+  "timeline": [
+    {
+      "id": "g4-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g4-promotion-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; converted to 25fps. Voice ends around 6.84s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.0,
+      "end": 10.0,
+      "note": "Local PassMuster end card: Blue Peter flag, brand and passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 2.55,
+      "text": "Your next promotion starts with the interview."
+    },
+    {
+      "start": 2.65,
+      "end": 4.5,
+      "text": "Prepare with PassMuster AI."
+    },
+    {
+      "start": 4.75,
+      "end": 6.1,
+      "text": "Try two questions free."
+    }
+  ]
+}

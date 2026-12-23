@@ -1,0 +1,60 @@
+{
+  "id": "g8-company-check-10s",
+  "brand": "passmuster",
+  "title": "Company check - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g8-company-check-10s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "text": "Before you hire, hear them answer. PassMuster shows you how each seafarer handles an English interview. Check the people before you hire."
+  },
+  "timeline": [
+    {
+      "id": "g8-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g8-company-check-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; B2B end card added from 7.2s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.2,
+      "end": 10.0,
+      "note": "B2B end card: FOR SHIPPING COMPANIES / CHECK THE PEOPLE BEFORE YOU HIRE / passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 2.65,
+      "text": "Before you hire, hear them answer."
+    },
+    {
+      "start": 2.85,
+      "end": 7.1,
+      "text": "PassMuster shows you how each seafarer handles an English interview."
+    }
+  ]
+}

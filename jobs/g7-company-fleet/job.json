@@ -1,0 +1,65 @@
+{
+  "id": "g7-company-fleet-15s",
+  "brand": "passmuster",
+  "title": "Company fleet - 15s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 15.0
+  },
+  "output": "../../output/g7-company-fleet-15s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "text": "Tanker. Bulk carrier. Gas carrier. Container ship. Four ships. One question: are your people ready? Check the people before you hire."
+  },
+  "timeline": [
+    {
+      "id": "g7-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 15.0,
+      "source": "../pilot-c-15s/generated/g7-company-fleet-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 15.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; B2B end card added from 12s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 12.0,
+      "end": 15.0,
+      "note": "B2B end card: FOR SHIPPING COMPANIES / CHECK THE PEOPLE BEFORE YOU HIRE / passmuster.net."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 4.4,
+      "text": "Tanker. Bulk carrier. Gas carrier. Container ship."
+    },
+    {
+      "start": 4.9,
+      "end": 8.35,
+      "text": "Four ships. One question: are your people ready?"
+    },
+    {
+      "start": 8.55,
+      "end": 10.9,
+      "text": "Check the people before you hire."
+    }
+  ]
+}

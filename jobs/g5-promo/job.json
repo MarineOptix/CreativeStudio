@@ -1,0 +1,66 @@
+{
+  "id": "g5-promo-10s",
+  "brand": "passmuster",
+  "title": "Company promo - 10s final",
+  "status": "final",
+  "format": {
+    "width": 720,
+    "height": 1280,
+    "fps": 25,
+    "duration": 10.0
+  },
+  "output": "../../output/g5-company-promo-10s.mp4",
+  "draft_badge": null,
+  "audio_fade_out": 0.4,
+  "voiceover": {
+    "status": "ready",
+    "file": "audio/vo-gemini.wav",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "note": "Gemini/Kore; replaced native Grok audio.",
+    "text": "PassMuster AI. English interview practice for seafarers. Practice by voice or text, get feedback, and try two questions free."
+  },
+  "timeline": [
+    {
+      "id": "g5-scene",
+      "kind": "video",
+      "start": 0.0,
+      "end": 10.0,
+      "source": "../pilot-c-15s/generated/g5-company-promo-720p.mp4",
+      "source_in": 0.0,
+      "source_out": 10.0,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1280
+      },
+      "note": "OpenRouter Grok output, 720x1280 24fps; converted to 25fps. Voice ends around 8.58s."
+    }
+  ],
+  "overlays": [
+    {
+      "source": "endcard.png",
+      "start": 7.0,
+      "end": 10.0,
+      "note": "Same PassMuster end card: Blue Peter flag, brand and passmuster.net. The last voice phrase 'and try two questions free' plays over the card, which already displays the CTA."
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.05,
+      "end": 1.3,
+      "text": "PassMuster AI."
+    },
+    {
+      "start": 1.45,
+      "end": 4.1,
+      "text": "English interview practice for seafarers."
+    },
+    {
+      "start": 4.3,
+      "end": 7.0,
+      "text": "Practice by voice or text, get feedback."
+    }
+  ]
+}

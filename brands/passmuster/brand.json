@@ -1,0 +1,35 @@
+{
+  "id": "passmuster",
+  "name": "PassMuster",
+  "domain": "passmuster.net",
+  "pronunciation": "Pass Muster dot net",
+  "colors": {
+    "signal_blue": "#1C3F94",
+    "dark": "#0C204B",
+    "yellow": "#F6C33B",
+    "white": "#FFFFFF"
+  },
+  "assets": {
+    "flag_3x2": "assets/blue-peter-3x2.png",
+    "flag_square": "assets/blue-peter-square.png"
+  },
+  "endcard": {
+    "title": "PassMuster",
+    "subtitle": "AI Interview Practice for Seafarers",
+    "cta": "TRY 2 QUESTIONS FREE",
+    "url": "passmuster.net"
+  },
+  "endcard_b2b": {
+    "title": "PassMuster",
+    "subtitle": "AI Interview Practice for Seafarers",
+    "label": "FOR SHIPPING COMPANIES",
+    "cta": "CHECK THE PEOPLE BEFORE YOU HIRE",
+    "url": "passmuster.net"
+  },
+  "voice": {
+    "provider": "gemini",
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore",
+    "instruction": "Speak in clear international English, like an experienced maritime superintendent. Use a calm, confident female voice, natural pauses and precise maritime pronunciation. Start with a slightly challenging question and end warmly. Read only the supplied narration. Pronounce PassMuster as \u201cPass Muster\u201d."
+  }
+}
