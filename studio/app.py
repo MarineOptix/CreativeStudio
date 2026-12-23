@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import wave
 import math
 import video_catalog
 import json
@@ -61,6 +62,21 @@ def catalog():
     root = ROOT / "jobs"
     return {p.parent.name: p for p in sorted(root.glob("*/job.json"))
             if p.is_file() and p.resolve().is_relative_to(root.resolve())}
+
+
+def audio_seconds(path):
+    """Measure readable PCM WAV takes without decoding an entire project."""
+    try:
+        with wave.open(str(path), "rb") as wav:
+            frames = wav.getnframes()
+            if frames < 1:
+                return None
+            wav.setpos(frames - 1)
+            if len(wav.readframes(1)) != wav.getnchannels() * wav.getsampwidth():
+                return None
+            return frames / wav.getframerate()
+    except (OSError, EOFError, ValueError, wave.Error, ZeroDivisionError):
+        return None
 
 
 def missing_inputs(path, job):
@@ -177,7 +193,7 @@ def state_payload(selected=None) -> dict:
         "projects": list(catalog()),
         "library": workspace.manifests(ROOT, "jobs", "job.json"),
         "brands": workspace.brands(ROOT),
-        "takes": [{"name": p.name, "url": media_url(p)}
+        "takes": [{"name": p.name, "url": media_url(p), "seconds": audio_seconds(p)}
                   for p in sorted((selected.parent / "audio").glob("*.wav")) if p.is_file()],
         "selected": selected.parent.name,
         "missing": missing_inputs(selected, job),
@@ -376,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(200, providers.describe(selected))
                 else:
                     file = providers.preview(selected, load_json(selected), payload)
-                    self._json(200, {"url": media_url(file)})
+                    self._json(200, {"url": media_url(file), "seconds": audio_seconds(file)})
             except ValueError as exc:
                 self._json(400, {"error": str(exc)})
             except Exception:
