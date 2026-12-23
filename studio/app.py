@@ -25,7 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "studio"))
 
-import openrouter_video as ov  # noqa: E402
+import openrouter_video as ov
+import providers  # noqa: E402
 
 DEFAULT_JOB = ROOT / "jobs" / "pilot-c-15s" / "job.json"
 
@@ -67,8 +68,7 @@ def plan_path(selected) -> Path:
 
 
 def quote_payload(live: bool, selected) -> dict:
-    path = plan_path(selected)
-    plan = ov.load_plan(path)
+    plan = providers.video_plan(selected)
     pricing, source = ov.pricing_for(live)
     defaults = plan.get("defaults", {})
     resolutions: dict[str, dict] = {}
@@ -153,6 +153,7 @@ def state_payload(selected=None) -> dict:
         "captions": job.get("captions", []),
         "voiceover": job.get("voiceover"),
         "plan": plan,
+        "providers": providers.describe(selected),
         "openrouter_configured": bool(os.environ.get("OPENROUTER_API_KEY")),
         "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
         "ledger": ledger,
@@ -229,6 +230,8 @@ class Handler(BaseHTTPRequestHandler):
             live = query.get("live", ["0"])[0] in ("1", "true", "yes")
             try:
                 self._json(200, quote_payload(live, selected))
+            except (ValueError, SystemExit) as exc:
+                self._json(400, {"error": str(exc)})
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
@@ -256,6 +259,31 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         selected = self.select_job(parsed)
         if selected is None:
+            return
+        if parsed.path in ("/api/providers", "/api/speech-preview"):
+            if self.headers.get_content_type() != "application/json" or (
+                    self.headers.get("Origin") and
+                    self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
+                self._json(403, {"error": "Local JSON request required"})
+                return
+            if not OPERATION_LOCK.acquire(blocking=False):
+                self._json(409, {"error": "Studio busy"})
+                return
+            try:
+                payload = self._read_json()
+                ov.load_local_env()
+                if parsed.path == "/api/providers":
+                    providers.save(selected, payload)
+                    self._json(200, providers.describe(selected))
+                else:
+                    file = providers.preview(selected, load_json(selected), payload)
+                    self._json(200, {"url": media_url(file)})
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+            except Exception:
+                self._json(500, {"error": "Проверьте настройки, доступ к сервису и FFmpeg"})
+            finally:
+                OPERATION_LOCK.release()
             return
         if parsed.path == "/api/prompt":
             if not PROMPT_LOCK.acquire(blocking=False):
@@ -318,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(400, {"error": "max_usd должен быть больше нуля"})
                     return
                 path = plan_path(selected)
-                plan = ov.load_plan(path)
+                plan = providers.video_plan(selected)
                 scene = ov.find_scene(plan, scene_id)
                 defaults = plan.get("defaults", {})
                 request = ov.build_request(
