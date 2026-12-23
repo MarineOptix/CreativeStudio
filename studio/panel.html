@@ -157,6 +157,39 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
   .topbar{position:static; flex-direction:column; align-items:flex-start}
   .pills{justify-content:flex-start}
 }
+body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#263549;--muted:#a1b3c9}
+.topbar{background:#101a29;position:static}
+.card{background:var(--panel);box-shadow:none;border:1px solid var(--line);border-radius:16px;min-width:0}
+.btn.primary{background:#7ee6cf;color:#09241e;border:0}
+.shell{max-width:1620px;margin:auto;display:grid;grid-template-columns:224px minmax(0,1fr)}
+.rail{padding:24px 14px;border-right:1px solid var(--line);background:#101a29;min-height:calc(100vh - 82px)}
+.rail nav{display:grid;gap:4px;margin-top:22px}
+.rail a{padding:11px 12px;color:#b9c9de;text-decoration:none;border-radius:9px;font-weight:600;white-space:nowrap}
+.rail a[aria-current],.rail a:hover{background:#193b40;color:#86efda}
+.rail a span{font:12px monospace;margin-right:12px;opacity:.65}
+.layout{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:16px}
+.layout>.column{display:contents}
+[data-pages].away{display:none!important}
+.layout>h1,.summary,.full{grid-column:1/-1}
+.layout>h1{font-size:26px;margin:0}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.summary div{border-top:2px solid #488b85;background:#152236;padding:16px;border-radius:10px;color:var(--muted)}
+.summary strong{display:block;color:white;font-size:26px}
+.form-grid,.records{display:grid;gap:12px;min-width:0}
+.form-grid label{display:grid;gap:5px;color:var(--muted)}
+.form-grid input,.form-grid select,.rail select,#providers select{background:#0b1524;color:white;border:1px solid #324763;padding:10px;border-radius:8px;min-width:0;width:100%}
+.records>*{display:block;overflow-wrap:anywhere;padding:12px;background:#0d1828;border-radius:8px;text-decoration:none}
+.records audio{display:block;width:100%;margin-top:8px}
+.layout[data-tab=voice] .card,.layout[data-tab=media] #media-files{grid-column:1/-1}
+@media(max-width:1030px){.shell{grid-template-columns:1fr}.rail{min-height:0;padding:12px 16px;min-width:0}.rail nav{display:flex;overflow:auto;margin-top:10px}.rail select{max-width:400px}.layout{grid-template-columns:minmax(0,1fr)}.topbar{flex-wrap:wrap}.rail a span{display:none}}
+@media(max-width:560px){.summary div{padding:8px;font-size:11px}.card-head,.pills{flex-wrap:wrap}.topbar{padding:14px}.layout{padding:10px}.card{padding:13px}}
+.empty-video{display:grid;justify-items:center;gap:12px;padding:38px 12px;text-align:center;border-radius:12px;background:linear-gradient(140deg,#19374b,#0d1828);border:1px dashed #39636d}
+.empty-video span{padding:24px 9px;border:2px solid #78d6c3;color:#78d6c3;border-radius:9px}
+.empty-video small{color:var(--muted)}
+[data-tab=video] .empty-video a{display:none}
+.layout .notice,.scene-item,.card{overflow-wrap:anywhere}
+.rail nav{position:sticky;top:15px}
+
 </style>
 </head>
 <body>
@@ -181,11 +214,43 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
   <p id="key-message" class="small" role="status"></p>
 </dialog>
 
+<div class="shell">
+<div class="rail"><label for="project" class="muted small">Текущий проект</label>
+<select id="project"></select><nav id="sections" aria-label="Разделы"></nav></div>
 <main class="layout">
+  <h1 id="page-title">Обзор</h1>
+  <div data-pages="home" class="summary" id="summary"></div>
+  <article class="card" data-pages="projects">
+    <div class="card-head"><h2>Новый проект</h2><a href="#brands">Создать бренд</a></div>
+    <form class="form-grid" id="new-job">
+      <label>Название<input name="name" maxlength="100" required></label>
+      <label>ID для папки<input name="id" placeholder="campaign-01" maxlength="48" pattern="[a-z0-9][a-z0-9\-]*" required></label>
+      <label>Бренд<select name="brand" id="brand-list" required></select></label>
+      <label>Вертикальное видео · 720 × 1280<select name="duration"><option value="5">5 секунд</option><option selected value="10">10 секунд</option><option value="15">15 секунд</option></select></label>
+      <label>Промпт первой сцены<textarea name="prompt" class="prompt-input" rows="4" required maxlength="6000"></textarea></label>
+      <label>Текст для пробной озвучки<textarea class="prompt-input" name="narration" rows="3" maxlength="1500"></textarea></label>
+      <button class="btn primary">Создать проект без генерации</button><output role="status"></output>
+    </form>
+  </article>
+  <article class="card" data-pages="projects"><h2>Все проекты</h2><div class="records" id="job-list"></div></article>
+  <article class="card" data-pages="brands">
+    <h2>Новый бренд</h2>
+    <form class="form-grid" id="new-brand">
+      <label>Название<input name="name" maxlength="100" required></label>
+      <label>ID для папки<input name="id" placeholder="studio-01" maxlength="48" pattern="[a-z0-9][a-z0-9\-]*" required></label>
+      <label>Сайт<input name="domain" maxlength="120" placeholder="example.com"></label>
+      <label>Цвет бренда<input type="color" name="color" value="#2464cf" style="height:44px;padding:4px"></label>
+      <button class="btn primary">Создать бренд</button><output role="status"></output>
+      <a href="#projects">Перейти к созданию проекта →</a>
+    </form>
+  </article>
+  <article class="card" data-pages="brands"><h2>Бренды</h2><div class="records" id="brands"></div></article>
+  <article class="card full" data-pages="voice"><h2>Текст озвучки</h2><p id="voice-text"></p></article>
+  <article class="card" id="media-files" data-pages="media"><div class="card-head"><h2>Материалы проекта</h2><button class="btn small" id="refresh-media">Обновить</button></div><div class="records" id="assets"></div></article>
+  <article class="card" data-pages="settings"><h2>Доступ к сервисам</h2><p>Ключи API общие для всех проектов. Модели и голоса сохраняются отдельно для каждого проекта.</p><button class="btn" id="open-vault">Управление ключами</button></article>
+  <div class="notice full" id="no-plan" data-pages="video" hidden>В проекте нет плана генерации. Можно собрать ролик из готовых материалов.</div>
   <section class="column">
-    <article class="card">
-      <label for="project">Проект</label>
-      <select id="project" style="width:100%;margin:8px 0 16px"></select>
+    <article data-pages="home video" class="card">
       <div class="card-head">
         <div>
           <h2 id="job-title">Pilot C — Your next contract</h2>
@@ -193,7 +258,8 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
         </div>
         <a id="download-link" class="btn ghost small" download>Скачать MP4</a>
       </div>
-      <div class="video-wrap">
+      <div id="empty-video" class="empty-video" hidden><span>9 : 16</span><strong>Видео ещё не собрано</strong><small>Проверьте список исходников ниже</small><a class="btn ghost small" href="#video">Перейти к монтажу</a></div>
+      <div id="output-video" class="video-wrap">
         <video id="preview" controls playsinline preload="metadata"></video>
       </div>
       <div class="video-meta">
@@ -203,7 +269,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <div class="notice" id="inputs" style="white-space:pre-line;overflow-wrap:anywhere"></div>
     </article>
 
-    <article class="card" id="generated-card" style="display:none">
+    <article data-pages="media video" class="card" id="generated-card" style="display:none">
       <div class="card-head">
         <h2>Сгенерированный клип (сырой)</h2>
         <span id="generated-meta" class="muted small"></span>
@@ -222,7 +288,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
     </article>
 
 
-    <article class="card">
+    <article data-pages="home video" class="card">
       <div class="card-head">
         <h2>Таймлайн</h2>
         <span id="timeline-total" class="muted small"></span>
@@ -231,7 +297,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <div id="timeline-list" class="timeline-list"></div>
     </article>
 
-    <article class="card">
+    <article data-pages="video" class="card">
       <div class="card-head">
         <h2>Субтитры</h2>
         <span class="muted small">расчётные тайминги</span>
@@ -241,7 +307,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
   </section>
 
   <aside class="column">
-    <article class="card">
+    <article data-pages="prompt" class="card">
       <div class="card-head"><h2>AI Prompt Studio</h2>
         <button id="catalog" class="btn ghost small">Загрузить модели</button></div>
       <div style="display:grid;gap:10px;grid-template-columns:minmax(0,1fr)">
@@ -261,7 +327,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
         <div id="variants" style="display:grid;gap:12px"></div>
       </div>
     </article>
-    <article class="card">
+    <article data-pages="voice settings" class="card">
       <div class="card-head"><h2>Провайдеры проекта</h2></div>
       <div id="providers" style="display:grid;gap:10px"></div>
       <p class="muted small" id="provider-status"></p>
@@ -270,7 +336,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <audio controls hidden id="speech-player" style="width:100%;margin-top:12px"></audio>
       <p id="provider-message" class="small" role="status"></p>
     </article>
-    <article class="card">
+    <article data-pages="home video" class="card">
       <div class="card-head"><h2>Действия</h2></div>
       <div class="actions">
         <button id="btn-rebuild" class="btn primary">Пересобрать локально</button>
@@ -282,7 +348,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <pre id="log" class="log">Готово к работе.</pre>
     </article>
 
-    <article class="card">
+    <article data-pages="video" class="card">
       <div class="card-head">
         <h2>Стоимость Grok</h2>
         <button id="btn-live-prices" class="btn ghost small">Обновить цены</button>
@@ -295,12 +361,12 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       </p>
     </article>
 
-    <article class="card">
+    <article data-pages="settings" class="card">
       <div class="card-head"><h2>Журнал расходов</h2></div>
       <div id="ledger"></div>
     </article>
 
-    <article class="card">
+    <article data-pages="prompt video" class="card">
       <div class="card-head">
         <h2>Промпт для генерации</h2>
         <span id="prompt-status" class="muted small"></span>
@@ -323,7 +389,7 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       </p>
     </article>
 
-    <article class="card">
+    <article data-pages="video" class="card">
       <div class="card-head">
         <h2>Генерация через OpenRouter</h2>
         <span id="gen-audio-badge" class="pill voice">ЗВУК GROK</span>
@@ -349,15 +415,15 @@ details.prompt p{margin-top:8px; color:var(--muted); font-size:12px}
       <button id="btn-generate" class="btn primary" disabled>Сгенерировать сцену</button>
       <p class="small muted" style="margin-top:10px">
         Отправляется выбранный промпт в Grok Imagine Video 1.5 Lite.
-        Голос — нативный звук Grok, не Kore. Ключ берётся из локального .env.
+        Голос — нативный звук Grok, не Kore. Ключ настраивается в разделе «Настройки».
         Генерация может занять несколько минут.
       </p>
     </article>
   </aside>
-</main>
+</main></div>
 
 <footer class="footer">
-  MarineOptix Creative Studio · локально · сборка без сети · платные вызовы только после согласования лимита
+  MarineOptix Creative Studio · локальная студия · облачные запросы требуют подтверждения
 </footer>
 
 <script>
@@ -662,6 +728,7 @@ async function providerAction(preview) {
     const player = $('#speech-player');
     if (preview) {
       player.src = result.url;
+      $('#refresh-media').click();
       player.hidden = false;
       message.textContent = 'Пробный WAV сохранён отдельно в папке audio';
     } else {
@@ -812,9 +879,113 @@ async function loadQuote(live = false) {
   }
 }
 
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', prompt:'AI Prompt Studio', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
+for (const [index, [key, title]] of Object.entries(sections).entries()) {
+  const link = document.createElement('a');
+  link.href = '#' + key;
+  const number = document.createElement('span');
+  number.textContent = '0' + (index + 1);
+  link.append(number, title);
+  $('#sections').append(link);
+}
+function showSection() {
+  const key = location.hash.slice(1);
+  const tab = Object.hasOwn(sections, key) ? key : 'home';
+  $('.layout').dataset.tab = tab;
+  $('#page-title').textContent = sections[tab];
+  for (const link of $('#sections').children) {
+    if (link.hash === '#' + tab) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  for (const card of document.querySelectorAll('[data-pages]')) {
+    const away = !card.dataset.pages.split(' ').includes(tab);
+    card.classList.toggle('away',away);
+    if (away) card.querySelectorAll('audio,video').forEach(el => el.pause());
+  }
+}
+window.addEventListener('hashchange', showSection);
+showSection();
+$('#open-vault').onclick = () => $('#manage-keys').click();
+function renderLibrary(data) {
+  $('#no-plan').hidden = !!data.plan;
+  $('#voice-text').textContent = data.voiceover?.text || 'В проекте пока нет текста для озвучки.';
+  $('#summary').replaceChildren();
+  for (const [label, value] of [['Проектов',data.library.length],['Брендов',data.brands.length],['Нет файлов',data.missing.length]]) {
+    const box = document.createElement('div'), count = document.createElement('strong');
+    count.textContent = value;
+    box.append(count,label);
+    $('#summary').append(box);
+  }
+  $('#job-list').replaceChildren();
+  for (const item of data.library) {
+    const link = document.createElement('a');
+    link.textContent = item.name + ' · ' + item.brand;
+    link.href = '?job=' + encodeURIComponent(item.id) + '#home';
+    $('#job-list').append(link);
+  }
+  $('#brands').replaceChildren();
+  const choice = $('#brand-list').value || data.job.brand;
+  $('#brand-list').replaceChildren();
+  for (const item of data.brands) {
+    const line = document.createElement('div');
+    line.textContent = [item.name,item.id,item.domain].filter(Boolean).join(' · ');
+    $('#brands').append(line);
+    $('#brand-list').add(new Option(item.name, item.id));
+  }
+  $('#brand-list').value = choice;
+  const assets = $('#assets');
+  assets.replaceChildren();
+  const files = [...data.generated, ...data.takes];
+  if (data.output.exists) files.unshift({name:'Итоговый MP4', url:data.output.url});
+  if (data.sheet_url) files.push({name:'Контрольный лист',url:data.sheet_url});
+  for (const item of files) {
+    const row = document.createElement('div'), link = document.createElement('a');
+    link.href = item.url;
+    link.download = '';
+    link.textContent = '↓ ' + item.name;
+    row.append(link);
+    if (item.name.endsWith('.wav')) {
+      const player = document.createElement('audio');
+      player.src = item.url;
+      player.controls = true;
+      player.preload = 'none';
+      row.append(player);
+    }
+    assets.append(row);
+  }
+  if (!files.length) assets.textContent = 'Клипы, пробные озвучки и экспорт появятся здесь после создания.';
+}
+$('#refresh-media').onclick = async () => {
+  try { renderLibrary(await api('/api/state')); }
+  catch(e) { $('#assets').textContent = e.message; }
+};
+for (const [selector, route] of [['#new-brand','brands'],['#new-job','jobs']]) {
+  const form = $(selector);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (busy) return;
+    const body = Object.fromEntries(new FormData(form));
+    if (route === 'jobs') body.duration = Number(body.duration);
+    const msg = form.querySelector('output');
+    setBusy(true);
+    try {
+      const item = await api('/api/' + route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      form.reset();
+      if (route === 'jobs') {
+        location.assign('?job=' + encodeURIComponent(item.id) + '#video');
+        return;
+      }
+      renderLibrary(await api('/api/state'));
+      $('#brand-list').value = item.id;
+      msg.textContent = 'Создан бренд ' + item.name;
+    } catch (e) { msg.textContent = e.message; }
+    finally { setBusy(false); }
+  };
+}
 async function loadState() {
   const data = await api('/api/state');
   renderProviders(data);
+  renderLibrary(data);
   $('#from-scene').hidden = !data.plan;
   const project = $('#project');
   project.replaceChildren(...data.projects.map(id => new Option(id, id)));
@@ -845,6 +1016,8 @@ async function loadState() {
   voicePill.textContent = hasVoice ? 'VOICE READY' : 'VOICE PENDING';
   voicePill.className = 'pill ' + (hasVoice ? 'ok' : 'voice');
 
+  $('#empty-video').hidden = data.output.exists;
+  $('#output-video').hidden = !data.output.exists;
   const video = $('#preview');
   if (data.output.exists) {
     const source = data.output.url + '?v=' + data.output.mtime_ns;

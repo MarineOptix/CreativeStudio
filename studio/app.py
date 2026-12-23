@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "studio"))
 
 import openrouter_video as ov
+import workspace
 import key_store
 import prompt_studio
 import providers  # noqa: E402
@@ -148,6 +149,10 @@ def state_payload(selected=None) -> dict:
         },
         "generated": generated,
         "projects": list(catalog()),
+        "library": workspace.manifests(ROOT, "jobs", "job.json"),
+        "brands": workspace.brands(ROOT),
+        "takes": [{"name": p.name, "url": media_url(p)}
+                  for p in sorted((selected.parent / "audio").glob("*.wav")) if p.is_file()],
         "selected": selected.parent.name,
         "missing": missing_inputs(selected, job),
         "sheet_url": media_url(sheet) if sheet.exists() else "",
@@ -300,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -312,7 +317,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path == "/api/write":
+                if parsed.path in ("/api/jobs", "/api/brands"):
+                    if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
+                        self._json(403, {"error": "Local panel only"})
+                        return
+                    self._json(201, workspace.create(ROOT, parsed.path.split("/")[-1], payload))
+                elif parsed.path == "/api/write":
                     try:
                         self._json(200, prompt_studio.generate(payload))
                     except RuntimeError as exc:

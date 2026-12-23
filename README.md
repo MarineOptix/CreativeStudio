@@ -23,7 +23,7 @@ On Windows, use Ключи API in the panel. Alternatively copy .env.example to 
 - jobs/*/job.json describes timelines, captions and local media paths.
 - studio/ contains the panel, provider clients, renderer and structural checks.
 
-No source footage, voice recordings, generated clips or final exports are distributed. Preview and rebuild actions requiring those files will be unavailable or fail until you supply matching assets. Choose a project from the panel or open /?job=g4-promotion. The panel lists missing files and checks each successful render. To add a project, copy a jobs/<folder>/job.json template into a new folder, change the ID, output path, brand and inputs, then refresh. Supply brands/<brand>/brand.json and optionally generation.json in the job directory. Set endcard_variant to default or b2b only for compatible templates. Use trusted local manifests only.
+No source footage, voice recordings, generated clips or final exports are distributed. Preview and rebuild actions requiring those files will be unavailable or fail until you supply matching assets. Choose a project from the panel or open /?job=g4-promotion. The panel lists missing files and checks each successful render. To add a project, use the Проекты form in the sidebar. Supply brands/<brand>/brand.json and optionally generation.json in the job directory. Set endcard_variant to default or b2b only for compatible templates. Use trusted local manifests only.
 
 ## Checks
 
@@ -58,3 +58,11 @@ Start the local panel on 127.0.0.1. Open Ключи API to save, replace or remo
 The panel protects each saved value with Windows current-user DPAPI in %LOCALAPPDATA%/CreativeStudio/keys. It loads these values into its process environment at startup. Other processes running as your Windows user may also access them. Use a trusted account and trusted local project files only.
 
 Priority is panel storage, then launch environment, then .env. Removing a panel entry restores the startup fallback, if present. It does not revoke a provider key. Restart after editing .env. Standalone CLI processes launched separately still require environment variables or .env.
+
+## Creating a campaign
+
+Open Бренды, enter the name and a unique lowercase folder ID, and choose a color. Then open Проекты, choose the brand and write a first scene prompt. Optional narration is for voice previews. No paid request is made when creating a brand or project.
+
+The starter template uses a single 5, 10 or 15 second vertical scene at 720x1280. Generate at 720p or put a matching clip at jobs/<id>/generated/scene-01-720p.mp4. Rebuild under Видео и монтаж. The initial render is silent. Review WAV previews in Медиатека. Final voice assignment and multiple scenes still require editing the manifest.
+
+Navigation between sections preserves unsaved fields within the page. Switching projects or reloading the browser clears draft variants. Created manifests are local files in brands/ and jobs/. Review them before committing to a public repository.
