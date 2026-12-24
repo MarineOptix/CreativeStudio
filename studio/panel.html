@@ -224,6 +224,10 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #ref-selection>div{display:flex;align-items:center;gap:10px;padding:8px;background:#0b1524;border-radius:10px;overflow-wrap:anywhere}
 #ref-tools{border:0;min-width:0;padding:0;margin:0}
 #ref-tools input{max-width:100%}
+#image-tools{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
+#image-tools :is(select,textarea){width:100%;margin-top:5px}
+#image-output img{max-width:100%;max-height:55vh;border-radius:12px;display:block;margin:16px auto}
+#image-rates{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 </style>
 </head>
 <body>
@@ -296,6 +300,31 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <div class="card-head"><h2>Сравнение вариантов</h2><span id="writer-total" class="muted small"></span></div>
     <p class="muted small">Правки сохраняются до перезагрузки вкладки. Длина речи по числу слов приблизительная. Точное время появится после создания WAV.</p>
     <div id="plan-history"></div>
+  </article>
+  <article class="card" data-pages="images">
+    <h2>AI Image Studio</h2>
+    <fieldset id="image-tools">
+      <button id="image-load">Обновить модели и тарифы OpenRouter</button>
+      <label>Модель<select id="image-model"><option value="">Загрузите каталог</option></select></label>
+      <div id="image-options"></div>
+      <label>Сцена<select id="image-scene"></select></label>
+      <button id="image-copy">Взять описание сцены</button>
+      <label>Промпт<textarea id="image-prompt" rows="6" maxlength="6000" placeholder="Опишите объект, окружение, свет и композицию"></textarea></label>
+      <label>Ориентир из проекта<select id="image-input"></select></label>
+      <button id="image-run" class="primary">Создать одно изображение</button>
+    </fieldset>
+  </article>
+  <article class="card" data-pages="images">
+    <h2>Тарифы и результат</h2>
+    <div id="image-rates"></div>
+    <p id="image-status" role="status"></p>
+    <div id="image-output" hidden>
+      <img id="image-preview" alt="Результат генерации">
+      <p id="image-detail"></p>
+      <a id="image-download" download>Скачать оригинал</a>
+      <button id="image-use">Назначить первым кадром</button>
+    </div>
+    <p><a href="#visuals">Открыть галерею референсов</a></p>
   </article>
   <article class="card full" data-pages="visuals media">
     <div class="card-head"><h2>Изображения проекта</h2><a href="#video">Модели и цены →</a></div>
@@ -946,6 +975,11 @@ function showVisuals() {
     const caption=document.createElement('small');
     caption.textContent=file.width+' × '+file.height;
     tile.append(refImage(file),file.name,caption);
+    if(file.original){
+      const link=document.createElement('a');
+      link.href=file.original; link.download=file.name; link.textContent='Скачать оригинал';
+      tile.append(link);
+    }
     if(scene && !external) {
       tile.append(refButton('Первый кадр',()=>chooseFirst(file.id)));
       if(selection.first_frame)tile.append(refButton('Последний кадр',()=>assignVisuals({...selection,last_frame:file.id})));
@@ -1185,7 +1219,98 @@ async function loadQuote(live = false) {
   }
 }
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', visuals:'Референсы', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
+let imageQuote=null, imageAsset=null;
+const imageField=id=>$('#image-'+id);
+function imagePickers(){
+  const scene=imageField('scene'), input=imageField('input'), previous=input.value;
+  scene.replaceChildren(...(currentPlan?.scenes || []).map((s,i)=>new Option((i+1)+' · '+s.id,s.id)));
+  scene.value=currentScene()?.id || '';
+  input.replaceChildren(new Option('Без ориентира',''));
+  input.disabled=!imageQuote?.model.reference;
+  if(!input.disabled){
+    for(const f of refFiles) input.add(new Option(f.name,f.id));
+    if(refFiles.some(f=>f.id===previous)) input.value=previous;
+  }
+  imageField('use').hidden=!imageAsset || !currentScene();
+}
+imageField('scene').onchange=e=>{
+  $('#prompt-scene').value=e.target.value;
+  $('#prompt-scene').onchange();
+  imagePickers();
+};
+imageField('copy').onclick=()=>{
+  const s=currentScene();
+  if(s) imageField('prompt').value=s.display_prompt || s.prompt_override || [currentPlan.common_block,s.prompt].filter(Boolean).join(' ');
+};
+async function imagePrices(refresh){
+  if(busy)return;
+  setBusy(true);
+  imageQuote=null;
+  const picker=imageField('model'), status=imageField('status'), rates=imageField('rates');
+  rates.textContent='';
+  imageField('options').replaceChildren();
+  status.textContent='Получаем тарифы…';
+  try{
+    if(refresh){
+      const old=picker.value;
+      const {models}=await api('/api/image-models');
+      picker.replaceChildren(...models.map(m=>new Option(m.name+' · '+m.id,m.id)));
+      if(models.some(m=>m.id===old))picker.value=old;
+    }
+    const q=await api('/api/image-models?model='+encodeURIComponent(picker.value));
+    for(const [field,title] of Object.entries({aspect_ratio:'Пропорции',resolution:'Разрешение',quality:'Качество'})){
+      if(!q.model.options[field]?.length)continue;
+      const label=document.createElement('label'), select=document.createElement('select');
+      select.name=field;
+      select.add(new Option('По умолчанию',''));
+      for(const v of q.model.options[field])select.add(new Option(v,v));
+      label.append(title,select);
+      imageField('options').append(label);
+    }
+    rates.textContent=q.prices.map(p=>[p.provider,p.billable,p.variant,'$'+p.usd+' / '+p.unit].filter(Boolean).join(' · ')).join('\n');
+    status.textContent='Итог зависит от поставщика и объёма генерации. '+(q.model.reference?'Можно добавить ориентир.':'Только текстовый запрос.');
+    imageQuote=q;
+  }catch(e){status.textContent=e.message;}
+  finally{imagePickers();setBusy(false);}
+}
+imageField('load').onclick=()=>imagePrices(true);
+imageField('model').onchange=()=>imagePrices(false);
+imageField('run').onclick=async()=>{
+  if(busy)return;
+  const status=imageField('status'), prompt=imageField('prompt').value.trim(), input=imageField('input');
+  if(!keyConfigured || !imageQuote || !prompt){
+    status.textContent='Проверьте ключ OpenRouter в настройках, загрузите тарифы и введите промпт.';
+    return;
+  }
+  const body={model:imageQuote.model.id,revision:imageQuote.revision,prompt,confirm:true};
+  const details=[body.model];
+  for(const el of imageField('options').querySelectorAll('select')){
+    if(el.value){body[el.name]=el.value;details.push(el.name+' '+el.value);}
+  }
+  if(input.value){body.reference=input.value;details.push('Отправить файл '+input.selectedOptions[0].text);}
+  if(!confirm(['Платная генерация одного изображения через OpenRouter?',...details,imageField('rates').textContent,prompt].join('\n')))return;
+  setBusy(true);
+  status.textContent='Проверяем тарифы и создаём изображение…';
+  imageField('output').hidden=true;
+  try{
+    const r=await api('/api/image-generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    imageAsset=r.id;
+    refFiles=r.items;
+    imageField('preview').src=imageField('download').href=r.original;
+    imageField('detail').textContent=r.model+' · '+r.size.join(' × ')+(r.cost==null?' · расход не указан':' · $'+r.cost);
+    imageField('output').hidden=false;
+    status.textContent=r.id?'Сохранено в галерее проекта.':'Скачайте оригинал. Копию для сцены создать не удалось.';
+    imagePickers();showVisuals();
+  }catch(e){status.textContent=e.message+' Перед повтором проверьте расход в OpenRouter.';}
+  finally{setBusy(false);}
+};
+imageField('use').onclick=()=>{
+  if(busy || !imageAsset || !currentScene())return;
+  location.hash='visuals';
+  chooseFirst(imageAsset);
+};
+
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -1197,6 +1322,7 @@ for (const [index, [key, title]] of Object.entries(sections).entries()) {
 function showSection() {
   const key = location.hash.slice(1);
   const tab = Object.hasOwn(sections, key) ? key : 'home';
+  if (tab==='images') imagePickers();
   if (tab==='video' && currentPlan && !catalogRequested) loadQuote(true).catch(()=>{});
   $('.layout').dataset.tab = tab;
   $('#page-title').textContent = sections[tab];
@@ -1722,13 +1848,14 @@ async function loadState() {
   renderCaptions(data);
   renderLedger(data.ledger);
   renderPromptEditor(data.plan);
+  imagePickers();
   showVisuals();
   updateGenerateState();
 }
 
 let busy = false;
 const actionIds = [
-  'ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
