@@ -98,3 +98,15 @@ Each confirmed AI Director request adds one editable variant. Use the variant se
 After recording, select a WAV in the storyboard. The panel measures the file, including silence, and marks the scene and offset where playback ends. If a clip extends past the video or cannot be measured, the panel asks before building. This is a timing check, not speech recognition. It does not change the audio file. Direct CLI builds still trim audio to the timeline.
 
 Run the additional interface logic checks with `node tests/panel_timing.js`.
+
+## Visual references
+
+Open Референсы or Медиатека. Upload still PNG, JPEG or WebP files (up to 8 MiB and 24 megapixels per file). The local project library stores metadata-stripped PNG copies with the longest edge limited to 1920 pixels. Duplicate normalized files share one entry. The references/ folder is ignored by Git. Include it when privately transferring your job.
+
+Choose a scene and either set the first frame and optional last frame, or select up to four visual references for people, products, logos or style. Each choice saves immediately. Clear assignments without deleting library files. Reference images guide generation and cannot guarantee exact logo reproduction.
+
+In editable vertical projects, save the previous scene's selected MP4 before using the previous-frame button. It renders that cut locally with FFmpeg and takes the last frame before captions or overlays. This is a snapshot. Repeat after changing the previous cut. Existing external image entries in manually edited plans must be removed manually before assigning local assets.
+
+Open Видео и монтаж and refresh the OpenRouter catalog. Scene quotes include recognized image input fees. Unsupported or undeclared roles and unknown image fees disable submission. The confirmed video request transmits the selected PNG images to OpenRouter as data URLs. The local plan and submission log contain asset IDs instead of image bytes. See the [video API documentation](https://openrouter.ai/docs/guides/overview/multimodal/video-generation).
+
+Run the additional gallery checks with `node tests/panel_visuals.js`.

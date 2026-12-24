@@ -24,6 +24,7 @@ import argparse
 import math
 import sys
 import video_catalog
+import visuals
 import json
 import os
 import time
@@ -204,6 +205,10 @@ def build_request(plan: dict, scene: dict, resolution: str,
         "aspect_ratio": aspect_ratio,
         "generate_audio": bool(scene_audio),
     }
+    if scene.get("visuals"):
+        if scene.get("frame_images") or scene.get("input_references"):
+            raise ValueError("Mixed local and external image sources")
+        request.update(visuals.inputs(scene["visuals"]))
     for optional in ("frame_images", "input_references", "provider"):
         if scene.get(optional):
             request[optional] = scene[optional]
@@ -417,6 +422,8 @@ def cmd_submit(args: argparse.Namespace) -> int:
         return 2
 
     payload = dict(request)
+    if scene.get("visuals"):
+        payload.update(visuals.inputs(scene["visuals"], plan_path.parent))
     print(f"submitting to {API_BASE}/videos ...")
     delay = 5.0
     for attempt in range(1, 6):
@@ -434,7 +441,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
                 time.sleep(wait)
                 delay = min(delay * 2, 60)
                 continue
-            print(f"submit failed: HTTP {exc.status} {exc}")
+            print(f"submit failed: HTTP {exc.status}")
             return 1
         except Exception as exc:
             print(f"submit failed: {exc}")
@@ -461,7 +468,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
         "estimate_usd": round(estimate_usd, 4),
         "max_usd": args.max_usd,
         "submitted_at": now(),
-        "request": payload,
+        "request": request,
         "target": str(target_for(plan, plan_path, scene, resolution)),
     }
     state_path = state_dir_for(plan, plan_path) / f"{safe_name(job_id)}.json"

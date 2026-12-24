@@ -25,3 +25,6 @@ audio/
 
 providers.local.json
 providers.local.tmp
+
+references/
+*.visuals.tmp

@@ -215,6 +215,15 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 .time-fit{color:var(--ok)}
 #board-timing,#director-time,#saved-timing{margin:8px 0;overflow-wrap:anywhere}
 @media(max-width:680px){#plan-history{grid-auto-columns:94%}}
+#ref-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(174px,1fr));gap:14px;margin-top:18px}
+.ref-tile{padding:10px;border-radius:12px;background:#0b1524;border:1px solid var(--line);display:grid;align-content:start;gap:8px;overflow-wrap:anywhere;min-width:0}
+.ref-tile img{width:100%;height:150px;object-fit:contain;background:#182638;border-radius:8px}
+.ref-tile.selected{border-color:var(--yellow)}
+#ref-selection{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+#ref-selection img{width:64px;height:80px;object-fit:contain}
+#ref-selection>div{display:flex;align-items:center;gap:10px;padding:8px;background:#0b1524;border-radius:10px;overflow-wrap:anywhere}
+#ref-tools{border:0;min-width:0;padding:0;margin:0}
+#ref-tools input{max-width:100%}
 </style>
 </head>
 <body>
@@ -288,6 +297,24 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <p class="muted small">Правки сохраняются до перезагрузки вкладки. Длина речи по числу слов приблизительная. Точное время появится после создания WAV.</p>
     <div id="plan-history"></div>
   </article>
+  <article class="card full" data-pages="visuals media">
+    <div class="card-head"><h2>Изображения проекта</h2><a href="#video">Модели и цены →</a></div>
+    <fieldset id="ref-tools">
+      <div class="cut-tools">
+        <label>Сцена <select class="select" id="ref-scene"></select></label>
+        <button class="btn" id="ref-previous">Взять последний кадр предыдущей сцены</button>
+        <button class="btn ghost" id="ref-clear">Снять привязки</button>
+      </div>
+      <div id="ref-selection"></div>
+      <p class="muted small" id="ref-info"></p>
+      <div class="cut-tools">
+        <label class="btn primary">Загрузить изображения<input id="ref-files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+        <span class="muted small">PNG, JPEG, WebP · до 8 МБ и 24 Мп · хранение в проекте</span>
+      </div>
+      <p id="ref-message" role="status"></p>
+      <div id="ref-gallery"></div>
+    </fieldset>
+  </article>
   <article class="card full" data-pages="board" id="cuts">
     <div class="card-head"><h2 id="board-total">Сцены</h2><a href="#projects">Новый проект</a></div>
     <p id="board-status" role="status" class="muted"></p>
@@ -346,6 +373,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
         <label><input type="checkbox" id="compatible-only"> Только совместимые</label>
       </div>
       <p class="small" role="status" id="video-status"></p>
+      <p><a href="#visuals" id="ref-link">Выбрать референсы</a></p>
       <div id="pricing">Загрузка…</div>
       <p class="muted small" style="margin-top:10px">
         Ключи: OpenRouter <strong id="key-state">проверяется…</strong> ·
@@ -865,6 +893,138 @@ function currentScene() {
   return currentPlan.scenes.find((scene) => scene.id === currentPromptScene) || null;
 }
 
+let refFiles = [];
+function selectedImages(scene) {
+  const v=scene?.visuals || {};
+  return [['Первый кадр',v.first_frame],['Последний кадр',v.last_frame],
+    ...(v.references || []).map(id=>['Ориентир',id])].filter(pair=>pair[1]);
+}
+function visualSummary(scene) {
+  if (scene?.frame_images?.length || scene?.input_references?.length) return 'внешние изображения из плана';
+  return selectedImages(scene).map(([label,id])=>label+' · '+(refFiles.find(f=>f.id===id)?.name || 'файл не найден')).join(', ') || 'нет';
+}
+function refButton(label,action) {
+  const btn=document.createElement('button');
+  btn.className='btn small';
+  btn.textContent=label;
+  btn.onclick=action;
+  return btn;
+}
+function refImage(file) {
+  const img=document.createElement('img');
+  img.alt=file.name; img.src=file.url; img.loading='lazy';
+  return img;
+}
+function showVisuals() {
+  const scene=currentScene(), selection=scene?.visuals || {};
+  const picker=$('#ref-scene');
+  picker.replaceChildren(...(currentPlan?.scenes || []).map((s,i)=>new Option((i+1)+' · '+s.id,s.id)));
+  picker.value=scene?.id || '';
+  picker.disabled=!scene;
+  const external=scene?.frame_images?.length || scene?.input_references?.length;
+  const active=selectedImages(scene);
+  $('#ref-link').textContent='Референсы: '+visualSummary(scene)+' · изменить';
+  $('#ref-clear').hidden=!active.length;
+  $('#ref-previous').hidden=!board || picker.selectedIndex<1 || !!external;
+  $('#ref-info').textContent=!scene?'В проекте нет плана генерации. Изображения можно сохранить в медиатеку.':
+    external?'В сцене уже есть внешние изображения. Измените их в плане.':
+    'Изменения сохраняются сразу. Используйте первый и последний кадры либо до четырёх ориентиров для персонажа, предмета или стиля. Отправка в OpenRouter — при подтверждении генерации.';
+  const selected=$('#ref-selection');
+  selected.replaceChildren();
+  for (const [label,id] of active) {
+    const file=refFiles.find(f=>f.id===id);
+    const line=document.createElement('div');
+    if(file)line.append(refImage(file));
+    line.append(label+' · '+(file?.name || 'файл не найден'));
+    selected.append(line);
+  }
+  const gallery=$('#ref-gallery');
+  gallery.replaceChildren();
+  for (const file of refFiles) {
+    const tile=document.createElement('section');
+    tile.className='ref-tile'+(active.some(pair=>pair[1]===file.id)?' selected':'');
+    const caption=document.createElement('small');
+    caption.textContent=file.width+' × '+file.height;
+    tile.append(refImage(file),file.name,caption);
+    if(scene && !external) {
+      tile.append(refButton('Первый кадр',()=>chooseFirst(file.id)));
+      if(selection.first_frame)tile.append(refButton('Последний кадр',()=>assignVisuals({...selection,last_frame:file.id})));
+      const refs=selection.references || [], exists=refs.includes(file.id);
+      if(exists || refs.length<4)tile.append(refButton(exists?'Убрать ориентир':'+ Ориентир',()=>{
+        if(selection.first_frame && !confirm('Заменить ключевые кадры ориентирами?'))return;
+        const next=exists?refs.filter(k=>k!==file.id):[...refs,file.id];
+        assignVisuals(next.length?{references:next}:{});
+      }));
+    }
+    gallery.append(tile);
+  }
+}
+function visualPost(payload) {
+  return api('/api/visuals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+}
+async function refOperation(work) {
+  if(busy)return;
+  setBusy(true);
+  const msg=$('#ref-message');
+  msg.textContent='Обработка…';
+  try {await work(msg);}
+  catch(e){msg.textContent=e.message;}
+  finally {setBusy(false);showVisuals();}
+}
+async function commitVisuals(selection,msg) {
+  if(boardDirty)throw Error('Сначала сохраните раскадровку.');
+  const scene=currentScene();
+  const saved=await visualPost({action:'assign',scene:scene.id,revision:videoRevision,selection});
+  scene.visuals=saved.selection;
+  videoRevision=saved.revision;
+  if(board)board.revision=saved.revision;
+  $('#gen-confirm').checked=false;
+  msg.textContent='Сохранено · '+scene.id;
+  await loadQuote(false);
+}
+function assignVisuals(selection) {return refOperation(msg=>commitVisuals(selection,msg));}
+function chooseFirst(id) {
+  const old=currentScene().visuals || {};
+  if(old.references?.length && !confirm('Заменить ориентиры ключевыми кадрами?'))return;
+  assignVisuals(old.last_frame?{first_frame:id,last_frame:old.last_frame}:{first_frame:id});
+}
+$('#ref-scene').onchange=e=>{
+  $('#prompt-scene').value=e.target.value;
+  $('#prompt-scene').onchange();
+  e.target.value=currentPromptScene;
+  $('#ref-message').textContent='';
+};
+$('#ref-clear').onclick=()=>assignVisuals({});
+$('#ref-previous').onclick=()=>refOperation(async msg=>{
+  if(boardDirty)throw Error('Сначала сохраните раскадровку.');
+  const scene=currentScene();
+  if(selectedImages(scene).length && !confirm('Заменить первый кадр или ориентиры кадром из предыдущей сцены?'))return;
+  const result=await visualPost({action:'previous',scene:scene.id,revision:videoRevision});
+  refFiles=result.items;
+  const selection={first_frame:result.id};
+  if(scene.visuals?.last_frame)selection.last_frame=scene.visuals.last_frame;
+  await commitVisuals(selection,msg);
+});
+$('#ref-files').onchange=e=>{
+  const files=Array.from(e.target.files);
+  e.target.value='';
+  if (!files.length)return;
+  refOperation(async msg=>{
+    for(const file of files) {
+      if(file.size>8*1024*1024)throw Error('Файл больше 8 МБ: '+file.name);
+      const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result.split(',')[1]);
+        reader.onerror=()=>reject(Error('Не удалось прочитать файл'));
+        reader.readAsDataURL(file);
+      });
+      const result=await visualPost({action:'upload',image,name:file.name});
+      refFiles=result.items;
+    }
+    msg.textContent='В проекте изображений: '+refFiles.length+'. Выберите назначение под миниатюрой.';
+  });
+};
+
 function updatePromptCost() {
   const el = $('#prompt-cost');
   if (!currentQuote || !currentPromptScene) { el.textContent = ''; return; }
@@ -875,6 +1035,7 @@ function updatePromptCost() {
 
 function showPromptForCurrentScene() {
   const scene = currentScene();
+  showVisuals();
   const textarea = $('#prompt-text');
   if (!scene) {
     textarea.value = '';
@@ -968,7 +1129,7 @@ function renderPricing(data) {
     return '<tr class="'+(id===selected?'chosen':'')+'"><td><b>'+esc(m.name || id)+'</b><small>'+esc(id)+'</small>' +
       '<details><summary>Тарифы API</summary><code>'+(skus || 'Нет данных')+'</code></details></td>' +
       '<td>'+list(m.supported_resolutions)+'<small>'+list(m.supported_aspect_ratios)+'</small></td>' +
-      '<td>'+list(m.supported_durations)+'</td><td>'+sound+'<small>'+list(m.supported_frame_images)+'</small></td>' +
+      '<td>'+list(m.supported_durations)+'</td><td>'+sound+'<small>'+list(m.supported_frame_images)+'</small><small>Ориентиры: '+(m.references?'да':'не подтверждены')+'</small></td>' +
       '<td>'+price(row.unit)+'</td><td><strong>'+price(row.cost)+'</strong></td><td>'+
       (row.error ? esc(row.error) : id===selected ? 'Выбрана' : '<button class="btn small" data-video="'+esc(id)+'">Выбрать</button>')+'</td></tr>';
   }).join('');
@@ -1024,7 +1185,7 @@ async function loadQuote(live = false) {
   }
 }
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', visuals:'Референсы', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -1488,6 +1649,7 @@ $('#reset-cuts').onclick = async () => {
 };
 async function loadState() {
   const data = await api('/api/state');
+  refFiles = data.visual_files || [];
   videoRevision = data.video_revision;
   renderProviders(data);
   renderLibrary(data);
@@ -1560,12 +1722,13 @@ async function loadState() {
   renderCaptions(data);
   renderLedger(data.ledger);
   renderPromptEditor(data.plan);
+  showVisuals();
   updateGenerateState();
 }
 
 let busy = false;
 const actionIds = [
-  'director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
@@ -1655,6 +1818,7 @@ async function generateScene() {
   }
   const confirmed = window.confirm(
     `Отправить платный запрос в OpenRouter?\n\n` +
+    `Изображения для отправки: ${visualSummary(scene)}\n` +
     `Модель: ${chosenVideo()}\nСцена: ${scene.id}\n` +
     `Разрешение: ${resolution}\n` +
     `Длительность: ${scene.duration} с\n` +
