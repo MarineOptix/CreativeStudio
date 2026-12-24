@@ -32,6 +32,7 @@ import openrouter_video as ov
 import workspace
 import storyboard
 import visuals
+import image_studio
 import base64
 import director
 import key_store
@@ -144,6 +145,10 @@ def visual_files(selected):
     items = visuals.library(selected.parent)
     for item in items:
         item["url"] = media_url(item.pop("path"))
+        if image_studio.ORIGINAL.fullmatch(item["name"]):
+            original = visuals.folder(selected.parent) / item["name"]
+            if original.is_file() and not original.is_symlink():
+                item["original"] = media_url(original)
     return items
 
 
@@ -342,6 +347,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/image-models":
+            try:
+                ov.load_local_env()
+                code = urllib.parse.parse_qs(parsed.query).get("model", [""])[0]
+                self._json(200, image_studio.quote(code) if code else {"models": image_studio.catalog()})
+            except Exception:
+                self._json(502, {"error": "Каталог или тарифы OpenRouter недоступны"})
+            return
         if parsed.path == "/api/text-models":
             try:
                 self._json(200, {"models": prompt_studio.models()})
@@ -385,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -395,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path == "/api/visuals":
+                if parsed.path in ("/api/visuals", "/api/image-generate"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
@@ -405,11 +418,20 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/visuals":
+                    if parsed.path == "/api/image-generate":
+                        try:
+                            result = image_studio.generate(selected, payload)
+                        except RuntimeError as exc:
+                            self._json(502, {"error": str(exc)})
+                            return
+                        result["original"] = media_url(result["original"])
+                        result["items"] = visual_files(selected)
+                        self._json(200, result)
+                    elif parsed.path == "/api/visuals":
                         self._json(200, visual_action(selected, payload))
                     elif parsed.path == "/api/video-model":
                         self._json(200, select_video_model(selected, payload))

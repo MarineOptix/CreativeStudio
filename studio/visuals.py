@@ -47,15 +47,16 @@ def library(base):
     return sorted(items, key=lambda x: x["name"])
 
 
-def store(base, raw, name):
-    if not 0 < len(raw) <= LIMIT or not isinstance(name, str):
+def store(base, raw, name, *, generated=False):
+    if not 0 < len(raw) <= (4 * LIMIT if generated else LIMIT) or not isinstance(name, str):
         raise ValueError("Выберите изображение до 8 МБ")
     try:
         with Image.open(io.BytesIO(raw), formats=("PNG", "JPEG", "WEBP")) as img:
             if img.width * img.height > 24000000 or getattr(img, "is_animated", False):
                 raise ValueError("Выберите статичное изображение до 24 Мп")
             image = ImageOps.exif_transpose(img).convert("RGBA" if "A" in img.getbands() or "transparency" in img.info else "RGB")
-            image.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            edge = 1400 if generated and image.mode == "RGBA" else (1600 if generated else 1920)
+            image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
             image.info.clear()
             buf = io.BytesIO()
             image.save(buf, format="PNG")

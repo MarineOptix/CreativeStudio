@@ -11,3 +11,5 @@ For each provider, test configuration, timeouts, errors and cost reporting with 
 AI Director supports timed proposals, local estimates and reviewed transfer to a draft or new project. Added in-tab variant comparison, adjustable reading pace, WAV timing and pre-render warnings.
 
 Visual references: project-local images, scene frame and reference assignments, previous-cut frame extraction and capability checks implemented. Live model compatibility still needs verification.
+
+AI Image Studio supports OpenRouter image model discovery, provider rates, confirmed single-image generation and first-frame assignment. Live provider and browser verification remain pending.

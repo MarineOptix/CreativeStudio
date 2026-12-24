@@ -110,3 +110,9 @@ In editable vertical projects, save the previous scene's selected MP4 before usi
 Open Видео и монтаж and refresh the OpenRouter catalog. Scene quotes include recognized image input fees. Unsupported or undeclared roles and unknown image fees disable submission. The confirmed video request transmits the selected PNG images to OpenRouter as data URLs. The local plan and submission log contain asset IDs instead of image bytes. See the [video API documentation](https://openrouter.ai/docs/guides/overview/multimodal/video-generation).
 
 Run the additional gallery checks with `node tests/panel_visuals.js`.
+
+## AI Image Studio
+
+Open **AI Image Studio** in the local panel and refresh the OpenRouter catalog. Choose a model, inspect its provider rates and select supported options. Rates are per billing unit and do not guarantee a final total. Enter a prompt or copy a scene description. If the model accepts images, you can include one project reference.
+
+Confirm to submit one paid request. The server checks the model and rates again before sending the prompt and optional image. If a timeout occurs, check OpenRouter activity before retrying. The panel displays reported cost when available. Download the original or assign the normalized gallery copy as a scene's first frame. Files stay under the project's local `references/` directory.
