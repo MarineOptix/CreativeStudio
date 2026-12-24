@@ -15,9 +15,11 @@ def catalog(api, refresh=False, strict=False):
             _, result = api.http_json("GET", api.MODELS_URL, timeout=15)
             fields = ("name", "supported_durations", "supported_resolutions", "supported_aspect_ratios",
                       "supported_sizes", "generate_audio", "required_input_modalities",
-                      "supported_frame_images", "pricing_skus")
+                      "supported_frame_images", "pricing_skus", "input_modalities", "supported_input_references")
             models = {m["id"]: {k: m.get(k) for k in fields}
                       for m in result["data"] if isinstance(m, dict) and isinstance(m.get("id"), str)}
+            for entry in models.values():
+                entry.update(capabilities(entry))
             if not models:
                 raise ValueError()
             stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -59,6 +61,18 @@ def rate(skus, resolution, audio):
     return None
 
 
+def capabilities(entry):
+    frames = set(entry.get("supported_frame_images") or []) & {"first_frame", "last_frame"}
+    refs = bool(entry.get("supported_input_references"))
+    for item in entry.get("input_modalities") or []:
+        if not isinstance(item, dict) or item.get("type") != "image":
+            continue
+        roles = ((item.get("supported_inputs") or {}).get("role") or {}).get("values") or []
+        frames.update(set(roles) & {"first_frame", "last_frame"})
+        refs = refs or bool(set(roles) & {"reference", "reference_image", "input_reference"})
+    return {"supported_frame_images": sorted(frames), "references": refs}
+
+
 def quote(entry, req):
     if not entry:
         raise ValueError("Нет модели в каталоге")
@@ -71,7 +85,18 @@ def quote(entry, req):
             raise ValueError(f"{label} {value} вне списка")
     if audio and entry.get("generate_audio") is not True:
         raise ValueError("Звук не подтверждён")
-    if set(entry.get("required_input_modalities") or []) - {"text"}:
+    frames = req.get("frame_images") or []
+    refs = req.get("input_references") or []
+    if frames and refs:
+        raise ValueError("Выберите кадры или ориентиры")
+    if frames or refs:
+        features = capabilities(entry)
+        if any(f.get("frame_type") not in features["supported_frame_images"] for f in frames):
+            raise ValueError("Ключевые кадры не подтверждены")
+        if refs and not features["references"]:
+            raise ValueError("Ориентиры не подтверждены")
+    supplied = {"text", "image"} if frames or refs else {"text"}
+    if set(entry.get("required_input_modalities") or []) - supplied:
         raise ValueError("Нужны дополнительные входные материалы")
     skus = entry.get("pricing_skus") or {}
     unit = rate(skus, res, audio)
@@ -81,7 +106,12 @@ def quote(entry, req):
     extra = 0
     if images:
         try:
-            extra = images * float(skus["cents_per_image_input"]) / 100
+            if "cents_per_image_input" in skus:
+                extra = images * float(skus["cents_per_image_input"]) / 100
+            elif "per-image-input" in skus:
+                extra = images * float(skus["per-image-input"])
+            else:
+                raise KeyError("image rate")
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("Неизвестен тариф для изображений") from None
         if not math.isfinite(extra) or extra < 0:

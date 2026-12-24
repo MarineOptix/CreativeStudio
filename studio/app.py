@@ -31,6 +31,8 @@ sys.path.insert(0, str(ROOT / "studio"))
 import openrouter_video as ov
 import workspace
 import storyboard
+import visuals
+import base64
 import director
 import key_store
 import prompt_studio
@@ -138,6 +140,40 @@ def select_video_model(selected, payload):
     return {"model": model, "revision": storyboard.revision(selected)}
 
 
+def visual_files(selected):
+    items = visuals.library(selected.parent)
+    for item in items:
+        item["url"] = media_url(item.pop("path"))
+    return items
+
+
+def visual_action(selected, body):
+    action = body.get("action")
+    if action == "upload":
+        encoded = body.get("image")
+        if not isinstance(encoded, str):
+            raise ValueError("Выберите файл")
+        key = visuals.store(selected.parent, base64.b64decode(encoded, validate=True), body.get("name"))
+        return {"id": key, "items": visual_files(selected)}
+    path = plan_path(selected)
+    if not path.is_file() or body.get("revision") != storyboard.revision(selected):
+        raise ValueError("Обновите проект перед изменением сцены")
+    plan = ov.load_plan(path)
+    scene = next((s for s in plan["scenes"] if s["id"] == body.get("scene")), None)
+    if scene is None:
+        raise ValueError("Сцена не найдена")
+    if action == "previous":
+        job = load_json(selected)
+        if not storyboard.editable(job, plan):
+            raise ValueError("Для переноса кадра нужна редактируемая раскадровка")
+        key = visuals.previous_frame(selected.parent, job, scene["id"])
+        return {"id": key, "items": visual_files(selected)}
+    if action != "assign":
+        raise ValueError("Неизвестная операция")
+    visuals.assign(path, plan, scene, body.get("selection"))
+    return {"revision": storyboard.revision(selected), "selection": scene.get("visuals", {})}
+
+
 def state_payload(selected=None) -> dict:
     selected = selected or JOB_PATH
     ov.load_local_env()
@@ -178,6 +214,7 @@ def state_payload(selected=None) -> dict:
             })
     return {
         "job": job,
+        "visual_files": visual_files(selected),
         "storyboard": storyboard.inspect(selected, job, plan),
         "brand": brand,
         "flag_url": media_url(flag) if flag.exists() else "",
@@ -348,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -358,13 +395,23 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
+                if parsed.path == "/api/visuals":
+                    if (self.client_address[0] != "127.0.0.1" or
+                            self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
+                                                             f"localhost:{self.server.server_port}")):
+                        self._json(403, {"error": "Local panel only"})
+                        return
+                    if not 0 < int(self.headers.get("Content-Length", 0)) <= 12 * 1024 * 1024:
+                        raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/video-model":
+                    if parsed.path == "/api/visuals":
+                        self._json(200, visual_action(selected, payload))
+                    elif parsed.path == "/api/video-model":
                         self._json(200, select_video_model(selected, payload))
                     elif parsed.path == "/api/director":
                         try:
@@ -393,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     file = providers.preview(selected, load_json(selected), payload)
                     self._json(200, {"url": media_url(file), "seconds": audio_seconds(file)})
-            except ValueError as exc:
+            except (ValueError, SystemExit) as exc:
                 self._json(400, {"error": str(exc)})
             except Exception:
                 self._json(500, {"error": "Проверьте настройки, доступ к сервису и FFmpeg"})
