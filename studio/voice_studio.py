@@ -58,7 +58,7 @@ def folder(path):
     return dest
 
 
-def synthesize(path, body):
+def synthesize(path, body, *, layer=False):
     key = os.getenv("OPENROUTER_API_KEY")
     if body.get("confirm") is not True or not key:
         raise ValueError("Нужны ключ OpenRouter и подтверждение")
@@ -70,7 +70,7 @@ def synthesize(path, body):
         raise ValueError("Проверьте длину текста")
     payload = dict(model=model["id"], input=text.strip(), response_format="mp3")
     voice = body.get("voice")
-    if model["voices"] or voice:
+    if (model["voices"] and not layer) or voice:
         if voice not in model["voices"]:
             raise ValueError("Выберите голос из каталога")
         payload["voice"] = voice
@@ -95,7 +95,7 @@ def synthesize(path, body):
         raise RuntimeError("Invalid audio")
     try:
         subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-f", "mp3", "-i", "pipe:0",
-                        "-ac", "1", "-ar", str(RATE), "-c:a", "pcm_s16le", "-n", str(target)],
+                        "-ac", "2" if layer else "1", "-ar", "48000" if layer else str(RATE), "-c:a", "pcm_s16le", "-n", str(target)],
                        input=raw, timeout=60, check=True, capture_output=True)
         with wave.open(str(target)) as wav:
             if wav.getnframes() == 0:

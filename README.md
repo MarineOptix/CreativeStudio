@@ -126,3 +126,13 @@ Compare saved takes with the audio players. A take must fit the selected duratio
 FFmpeg converts MP3 to 24 kHz mono PCM WAV. Takes, local text and settings sidecars, and mixes live in the ignored project audio folder. Assigned narration text becomes part of job.json. Keep private scripts out of public commits.
 
 Run `node tests/panel_voice.js` for the voice panel checks.
+
+## AI Audio Studio
+
+Import WAV or MP3 (up to 16 MiB and 450 seconds each), or check the current OpenRouter Seed Audio 1.5 rate and confirm one paid generation. Only the description goes to the model. The output duration determines the final cost. A requested duration in the prompt is not a spending limit. Check OpenRouter activity before retrying a failed request.
+
+Select a library item and add it as a looping background or a one-shot effect. Combine up to nine layers with the narration. Set individual start times in seconds from the beginning of the video, levels in percent and optional fades. Offsets stay fixed when scenes move. After shortening a project, adjust any starts beyond its new end.
+
+Preview runs locally in FFmpeg. Save the mix and rebuild the video to hear it in the export. Remove all layers and set narration to 100% to restore the original sound. The local mix and converted files live in the project's ignored audio/layers directory. Removing a layer leaves its file available.
+
+Run `node tests/panel_audio.js` for the mixer interface checks.
