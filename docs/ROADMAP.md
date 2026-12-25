@@ -13,3 +13,5 @@ AI Director supports timed proposals, local estimates and reviewed transfer to a
 Visual references: project-local images, scene frame and reference assignments, previous-cut frame extraction and capability checks implemented. Live model compatibility still needs verification.
 
 AI Image Studio supports OpenRouter image model discovery, provider rates, confirmed single-image generation and first-frame assignment. Live provider and browser verification remain pending.
+
+AI Voice Studio supports OpenRouter speech catalog and rate discovery, MP3 synthesis, take comparison and narration assignment to draft scenes or a whole draft. PCM-only models, live billing verification and full browser validation remain pending.

@@ -228,6 +228,13 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #image-tools :is(select,textarea){width:100%;margin-top:5px}
 #image-output img{max-width:100%;max-height:55vh;border-radius:12px;display:block;margin:16px auto}
 #image-rates{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#tts-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:24px;padding:0;border:none;min-width:0}
+#tts-tools label:not([hidden]){display:block;margin:12px 0}
+#tts-tools :is(select,input,textarea,audio){width:100%;margin-top:6px;display:block}
+#tts-tools p{overflow-wrap:anywhere;line-height:1.55}
+#tts-list{max-height:68vh;overflow:auto}
+#tts-list section{padding:16px 6px;border-top:1px solid #8795a744;overflow-wrap:anywhere}
+#tts-list button{margin:8px 6px 0 0}
 </style>
 </head>
 <body>
@@ -388,6 +395,29 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     </form>
   </article>
   <article class="card" data-pages="brands"><h2>Бренды</h2><div class="records" id="brands"></div></article>
+  <article class="card" data-pages="voice">
+    <h2>AI Voice Studio · OpenRouter</h2>
+    <fieldset id="tts-tools">
+      <div>
+        <button class="btn" id="tts-load">Обновить модели и тарифы</button>
+        <label>Модель MP3<select id="tts-model"><option value="">Загрузите каталог</option></select></label>
+        <label>Голос<select id="tts-voice"></select></label>
+        <p id="tts-languages"></p>
+        <label hidden>Скорость речи<input id="tts-speed" type="number" step="any" placeholder="По умолчанию"></label>
+        <label hidden>Манера речи<textarea id="tts-note" maxlength="500" rows="2"></textarea></label>
+        <label>Текст дубля<textarea id="tts-text" rows="6" maxlength="4000"></textarea></label>
+        <button class="btn" id="tts-copy">Взять текст проекта</button>
+        <p id="tts-price"></p>
+        <button class="btn primary" id="tts-run">Создать один дубль</button>
+      </div>
+      <div>
+        <label>Назначить на<select id="tts-target"></select></label>
+        <p id="tts-active"></p>
+        <div id="tts-list"></div>
+      </div>
+    </fieldset>
+    <p role="status" id="tts-status"></p>
+  </article>
   <article class="card full" data-pages="voice"><h2>Текст озвучки</h2><p id="voice-text"></p></article>
   <article class="card" id="media-files" data-pages="media"><div class="card-head"><h2>Материалы проекта</h2><button class="btn small" id="refresh-media">Обновить</button></div><div class="records" id="assets"></div></article>
   <article class="card" data-pages="settings"><h2>Доступ к сервисам</h2><p>Ключи API общие для всех проектов. Модели и голоса сохраняются отдельно для каждого проекта.</p><button class="btn" id="open-vault">Управление ключами</button></article>
@@ -1310,7 +1340,133 @@ imageField('use').onclick=()=>{
   chooseFirst(imageAsset);
 };
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'Озвучка', media:'Медиатека', settings:'Настройки'};
+const tts=id=>$('#tts-'+id);
+let speechModels=[], speechData, newestTake='';
+const speechModel=()=>speechModels.find(m=>m.id===tts('model').value);
+const speechUSD=n=>'$'+Number(n.toPrecision(8));
+function speechPrice(){
+  const m=speechModel(), count=Array.from(tts('text').value.trim()).length;
+  tts('price').textContent=m ? [
+    count+' / '+m.limit+' символов',
+    speechUSD(m.char*1000)+' за 1000 символов',
+    'оценка за текст '+speechUSD(m.char*count),
+    m.second ? 'плюс '+speechUSD(m.second)+' за секунду звука' : ''
+  ].filter(Boolean).join(' · ') : 'Загрузите каталог OpenRouter для расчёта.';
+}
+function speechOptions(){
+  const m=speechModel();
+  if(!m)return;
+  tts('voice').replaceChildren(...m.voices.map(v=>new Option(v,v)));
+  tts('voice').disabled=!m.voices.length;
+  if(!m.voices.length)tts('voice').add(new Option('Голос модели',''));
+  tts('languages').textContent=m.languages.length?'Языки · '+m.languages.join(', '):'Список языков не опубликован';
+  const speed=tts('speed');
+  speed.parentElement.hidden=!m.speed;
+  speed.value='';
+  if(m.speed){
+    [speed.min,speed.max]=m.speed;
+    speed.placeholder=m.speed.join(' – ');
+  }
+  tts('note').parentElement.hidden=!m.instructions;
+  tts('note').value='';
+  speechPrice();
+}
+function renderSpeech(data){
+  if(!speechData)tts('text').value=data.voiceover?.text || '';
+  speechData=data;
+  const target=tts('target'), previous=target.value;
+  target.replaceChildren(new Option('Весь ролик · '+data.job.format.duration+' с',''));
+  for(const [i,s] of (data.storyboard?.scenes || []).entries()){
+    target.add(new Option('Сцена '+(i+1)+' · '+s.duration+' с',s.id));
+  }
+  if([...target.options].some(o=>o.value===previous))target.value=previous;
+  speechPrice();
+  speechTakes();
+}
+function speechTakes(){
+  const data=speechData, list=tts('list'), id=tts('target').value;
+  const duration=id?data.storyboard.scenes.find(s=>s.id===id).duration:data.job.format.duration;
+  const active=id?data.voiceover?.scene_takes?.[id]:data.voiceover?.file?.split('/').pop();
+  tts('active').textContent=!data.storyboard?'Назначение доступно в редактируемых черновиках.':
+    id?'При сборке по сценам незаполненные участки останутся без голоса.':'Общая дорожка заменит озвучку по сценам.';
+  list.replaceChildren();
+  const takes=data.takes.filter(t=>t.speech).sort((a,b)=>Number(b.name===newestTake)-Number(a.name===newestTake));
+  if(!takes.length)list.textContent='Здесь появятся дубли для сравнения.';
+  for(const t of takes){
+    const row=document.createElement('section'), label=document.createElement('strong');
+    const info=t.speech, over=t.seconds-duration;
+    label.textContent=[active===t.name?'Назначен':'',newestTake===t.name?'Новый':'',info.model,info.voice,
+      info.speed?info.speed+'×':'',Number(t.seconds).toFixed(2)+' с',over>0?'длиннее на '+over.toFixed(2)+' с':''].filter(Boolean).join(' · ');
+    const player=document.createElement('audio');
+    player.controls=true; player.src=t.url; player.preload='none';
+    player.onplay=()=>list.querySelectorAll('audio').forEach(p=>{if(p!==player)p.pause();});
+    const line=document.createElement('p');
+    line.textContent=[info.input,info.instructions].filter(Boolean).join(' · ');
+    const use=document.createElement('button');
+    use.className='btn'; use.textContent=id?'Назначить на сцену':'Назначить на ролик';
+    use.disabled=!data.storyboard || !t.seconds || over>0 || active===t.name;
+    use.onclick=()=>speechAssign(t.name,id);
+    const copy=document.createElement('button');
+    copy.className='btn'; copy.textContent='Взять текст';
+    copy.onclick=()=>{tts('text').value=info.input;speechPrice();};
+    row.append(label,line,player,copy,use);list.append(row);
+  }
+}
+async function speechAction(fn){
+  if(busy)return;
+  setBusy(true);
+  tts('status').textContent='Выполняется запрос…';
+  try{tts('status').textContent=await fn();}
+  catch(e){tts('status').textContent=e.message;}
+  finally{setBusy(false);}
+}
+const speechPost=(path,body)=>api('/api/voice-'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+function speechAssign(name,scene){
+  if(boardDirty || promptDirty){tts('status').textContent='Сначала сохраните раскадровку и правки промпта.';return;}
+  if(!confirm('Назначить дубль? '+tts('active').textContent+' Предыдущие файлы сохранятся.'))return;
+  speechAction(async()=>{
+    await speechPost('assign',{name,scene,revision:speechData.storyboard.revision});
+    await loadState();
+    return 'Дорожка назначена. Пересоберите ролик для обновления видео.';
+  });
+}
+tts('load').onclick=()=>speechAction(async()=>{
+  const old=tts('model').value;
+  speechModels=(await api('/api/voice-models')).models;
+  tts('model').replaceChildren(...speechModels.map(m=>new Option(m.name+' · '+m.id,m.id)));
+  if(speechModels.some(m=>m.id===old))tts('model').value=old;
+  speechOptions();
+  return 'Доступно моделей с MP3 и тарифами · '+speechModels.length;
+});
+tts('model').onchange=speechOptions;
+tts('text').oninput=speechPrice;
+tts('copy').onclick=()=>{tts('text').value=speechData?.voiceover?.text || '';speechPrice();};
+tts('target').onchange=speechTakes;
+tts('run').onclick=()=>{
+  const m=speechModel(), text=tts('text').value.trim();
+  if(!speechData || !m || !keyConfigured || !text || Array.from(text).length>m.limit || !tts('speed').checkValidity()){
+    tts('status').textContent='Проверьте ключ OpenRouter, модель, длину текста и скорость.';return;
+  }
+  const body={model:m.id,revision:m.revision,voice:tts('voice').value,text,confirm:true};
+  if(m.speed && tts('speed').value)body.speed=Number(tts('speed').value);
+  if(m.instructions)body.instructions=tts('note').value.trim();
+  speechPrice();
+  if(!confirm(['Отправить текст в OpenRouter и создать один дубль?',m.id,body.voice,
+      body.speed?body.speed+'×':'',tts('price').textContent,text,body.instructions].filter(Boolean).join('\n')))return;
+  speechAction(async()=>{
+    const take=await speechPost('take',body);
+    newestTake=take.name;
+    speechData.takes=speechData.takes.filter(t=>t.name!==take.name).concat(take);
+    audioFiles=speechData.takes;
+    if(![...$('#board-audio').options].some(o=>o.value===take.name)){
+      $('#board-audio').add(new Option(take.seconds+' с · '+take.name,take.name));
+    }
+    speechTakes();
+    return 'Дубль сохранён. Выберите другой голос для сравнения.';
+  });
+};
+
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -1778,6 +1934,7 @@ async function loadState() {
   refFiles = data.visual_files || [];
   videoRevision = data.video_revision;
   renderProviders(data);
+  renderSpeech(data);
   renderLibrary(data);
   displayBoard(data);
   $('#from-scene').hidden = !data.plan;
@@ -1855,7 +2012,7 @@ async function loadState() {
 
 let busy = false;
 const actionIds = [
-  'image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'tts-tools','image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];

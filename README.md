@@ -116,3 +116,13 @@ Run the additional gallery checks with `node tests/panel_visuals.js`.
 Open **AI Image Studio** in the local panel and refresh the OpenRouter catalog. Choose a model, inspect its provider rates and select supported options. Rates are per billing unit and do not guarantee a final total. Enter a prompt or copy a scene description. If the model accepts images, you can include one project reference.
 
 Confirm to submit one paid request. The server checks the model and rates again before sending the prompt and optional image. If a timeout occurs, check OpenRouter activity before retrying. The panel displays reported cost when available. Download the original or assign the normalized gallery copy as a scene's first frame. Files stay under the project's local `references/` directory.
+
+## AI Voice Studio (OpenRouter)
+
+Open AI Voice Studio and refresh the catalog. Only models with MP3 output and published prompt and completion rates are listed. Choose a voice and any available speed or delivery options. The panel estimates the character charge and shows a separate output rate for per-second billing. This is not a spending cap. Each confirmation sends one request after refreshing rates. Check OpenRouter activity before retrying a failed or timed-out request.
+
+Compare saved takes with the audio players. A take must fit the selected duration. In editable drafts assign it to the whole video or to an individual scene. Switching to scene mode replaces the active full track with a mix of assigned takes and silence elsewhere. The original files remain available. Reordering scenes also moves their narration. Rebuild the video after assignment.
+
+FFmpeg converts MP3 to 24 kHz mono PCM WAV. Takes, local text and settings sidecars, and mixes live in the ignored project audio folder. Assigned narration text becomes part of job.json. Keep private scripts out of public commits.
+
+Run `node tests/panel_voice.js` for the voice panel checks.

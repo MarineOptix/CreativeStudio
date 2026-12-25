@@ -91,6 +91,18 @@ def save(path, body):
     voice = dict(text=text.strip(), status="pending" if text.strip() else "silent")
     if body.get("audio"):
         voice.update(file=choose(path, "audio", body["audio"], ".wav"), status="ready")
+    previous = job.get("voiceover") or {}
+    if previous.get("scene_takes") and voice.get("file") == previous.get("file"):
+        import voice_studio
+        def timing(rows):
+            return [(c["id"], c["start"], c["end"]) for c in rows]
+
+        if timing(clips) == timing(job["timeline"]):
+            voice = dict(previous, text=text.strip())
+        else:
+            voice = voice_studio.compose(path, clips, previous["scene_takes"])
+            if text.strip() != previous.get("text", ""):
+                voice["text"] = text.strip()
     job.update(timeline=clips, voiceover=voice)
     job["format"]["duration"] = time
     plan.update(scenes=scenes, preserve_takes=True)

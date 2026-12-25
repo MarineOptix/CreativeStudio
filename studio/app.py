@@ -33,6 +33,7 @@ import workspace
 import storyboard
 import visuals
 import image_studio
+import voice_studio
 import base64
 import director
 import key_store
@@ -235,7 +236,8 @@ def state_payload(selected=None) -> dict:
         "projects": list(catalog()),
         "library": workspace.manifests(ROOT, "jobs", "job.json"),
         "brands": workspace.brands(ROOT),
-        "takes": [{"name": p.name, "url": media_url(p), "seconds": audio_seconds(p)}
+        "takes": [{"name": p.name, "url": media_url(p), "seconds": audio_seconds(p),
+                   "speech": voice_studio.metadata(p)}
                   for p in sorted((selected.parent / "audio").glob("*.wav")) if p.is_file()],
         "selected": selected.parent.name,
         "missing": missing_inputs(selected, job),
@@ -347,6 +349,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/voice-models":
+            try:
+                self._json(200, {"models": voice_studio.catalog()})
+            except Exception:
+                self._json(502, {"error": "Каталог голосов или тарифы OpenRouter недоступны"})
+            return
         if parsed.path == "/api/image-models":
             try:
                 ov.load_local_env()
@@ -398,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -408,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path in ("/api/visuals", "/api/image-generate"):
+                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
@@ -418,11 +426,23 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/image-generate":
+                    if parsed.path == "/api/voice-take":
+                        try:
+                            take = voice_studio.synthesize(selected, payload)
+                            self._json(200, {"name": take.name, "url": media_url(take),
+                                             "seconds": audio_seconds(take), "speech": voice_studio.metadata(take)})
+                        except ValueError:
+                            raise
+                        except Exception:
+                            self._json(502, {"error": "Не удалось получить WAV. Проверьте расходы OpenRouter перед повтором."})
+                    elif parsed.path == "/api/voice-assign":
+                        voice_studio.assign(selected, payload)
+                        self._json(200, {"ok": True})
+                    elif parsed.path == "/api/image-generate":
                         try:
                             result = image_studio.generate(selected, payload)
                         except RuntimeError as exc:
