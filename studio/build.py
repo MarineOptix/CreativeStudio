@@ -281,34 +281,9 @@ def build(job_path: Path, ffmpeg: str, out_override: str | None,
     for p, _ in overlay_paths:
         inputs += ["-loop", "1", "-framerate", str(fps), "-i", str(p)]
 
-    audio_index = 1 + len(overlay_paths)
-    voice = job.get("voiceover") or {}
-    voice_file = voice.get("file")
-    if voice_file:
-        voice_path = resolve(base, voice_file)
-        if not voice_path.exists():
-            raise SystemExit(f"Missing voiceover file: {voice_path}")
-        inputs += ["-i", str(voice_path)]
-        audio_filter = (
-            f"[{audio_index}:a]aresample=48000,"
-            "aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"apad=whole_dur={duration},atrim=0:{duration},"
-            "asetpts=PTS-STARTPTS[aout]"
-        )
-    else:
-        inputs += [
-            "-f", "lavfi", "-t", f"{duration}",
-            "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-        ]
-        audio_filter = f"[{audio_index}:a]atrim=0:{duration},asetpts=PTS-STARTPTS[aout]"
-
-    fade_out = float(job.get("audio_fade_out", 0) or 0)
-    if fade_out > 0:
-        fade_start = max(0.0, duration - fade_out)
-        audio_filter = audio_filter.replace(
-            "asetpts=PTS-STARTPTS[aout]",
-            f"afade=t=out:st={fade_start:.3f}:d={fade_out:.3f},asetpts=PTS-STARTPTS[aout]",
-        )
+    from audio_studio import filters, read_mix
+    sound_inputs, audio_filter = filters(base, job, read_mix(base)[0], 1 + len(overlay_paths))
+    inputs += sound_inputs
 
     filter_parts = [f"[0:v]fps={fps},format=yuv420p[base0]"]
     last = "base0"

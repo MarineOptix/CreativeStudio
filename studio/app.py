@@ -34,6 +34,7 @@ import storyboard
 import visuals
 import image_studio
 import voice_studio
+import audio_studio
 import base64
 import director
 import key_store
@@ -180,6 +181,15 @@ def visual_action(selected, body):
     return {"revision": storyboard.revision(selected), "selection": scene.get("visuals", {})}
 
 
+def mixer_state(selected):
+    mix, revision = audio_studio.read_mix(selected.parent)
+    files = audio_studio.assets(selected.parent)
+    for item in files:
+        file = item.pop("path")
+        item.update(url=media_url(file), seconds=audio_seconds(file))
+    return dict(mix=mix, revision=revision, files=files)
+
+
 def state_payload(selected=None) -> dict:
     selected = selected or JOB_PATH
     ov.load_local_env()
@@ -245,6 +255,7 @@ def state_payload(selected=None) -> dict:
         "timeline": job.get("timeline", []),
         "captions": job.get("captions", []),
         "voiceover": job.get("voiceover"),
+        "mixer": mixer_state(selected),
         "plan": plan,
         "video_revision": storyboard.revision(selected) if plan else None,
         "providers": providers.describe(selected),
@@ -406,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -416,21 +427,34 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
+                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if not 0 < int(self.headers.get("Content-Length", 0)) <= 12 * 1024 * 1024:
+                    if not 0 < int(self.headers.get("Content-Length", 0)) <= (23 if parsed.path == "/api/mixer" else 12) * 1024 * 1024:
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/voice-take":
+                    if parsed.path == "/api/mixer":
+                        try:
+                            result = audio_studio.action(selected, load_json(selected), payload)
+                            if isinstance(result, bytes):
+                                self._send(200, result, "audio/mpeg")
+                            else:
+                                self._json(200, dict(id=result, **mixer_state(selected)))
+                        except ValueError:
+                            raise
+                        except SystemExit as exc:
+                            self._json(400, {"error": str(exc)})
+                        except Exception:
+                            self._json(502, {"error": "Ошибка аудио. Проверьте файл и FFmpeg. После запроса Seed проверьте расходы перед повтором."})
+                    elif parsed.path == "/api/voice-take":
                         try:
                             take = voice_studio.synthesize(selected, payload)
                             self._json(200, {"name": take.name, "url": media_url(take),

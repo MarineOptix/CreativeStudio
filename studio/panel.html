@@ -235,6 +235,14 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #tts-list{max-height:68vh;overflow:auto}
 #tts-list section{padding:16px 6px;border-top:1px solid #8795a744;overflow-wrap:anywhere}
 #tts-list button{margin:8px 6px 0 0}
+#mix-tools{border:0;padding:0;min-width:0;margin:0}
+.mix-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px}
+#mix-tools label{display:block;margin:10px 0}
+#mix-tools :is(select,textarea,input[type=file],audio:not([hidden])){display:block;width:100%;margin:7px 0}
+#mix-tools input[type=number]{display:block;width:90px}
+.mix-track{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid #8795a744}
+.mix-track strong{flex:1;min-width:120px;overflow-wrap:anywhere}
+#mix-tools button{margin:5px 3px 5px 0}
 </style>
 </head>
 <body>
@@ -395,6 +403,36 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     </form>
   </article>
   <article class="card" data-pages="brands"><h2>Бренды</h2><div class="records" id="brands"></div></article>
+  <article class="card full" data-pages="audio">
+    <h2>AI Audio Studio</h2>
+    <fieldset id="mix-tools">
+      <div class="mix-grid">
+        <div>
+          <h3>Файлы проекта</h3>
+          <label>Импорт MP3 или WAV · до 16 МБ и 450 с<input id="mix-file" type="file" accept=".wav,.mp3"></label>
+          <label>Библиотека<select id="mix-library"></select></label>
+          <audio id="mix-source" controls preload="none"></audio>
+          <button class="btn" id="mix-bed">Добавить фон</button>
+          <button class="btn" id="mix-fx">Добавить эффект</button>
+        </div>
+        <div>
+          <h3>Генерация · OpenRouter</h3>
+          <button class="btn" id="mix-rates">Проверить тариф Seed Audio 1.5</button>
+          <p id="mix-price"></p>
+          <label>Описание звука<textarea rows="3" maxlength="4000" id="mix-prompt" placeholder="Например, шум волн и далёкий гудок в порту, 5 секунд, без речи"></textarea></label>
+          <button class="btn" id="mix-generate">Создать аудио</button>
+        </div>
+      </div>
+      <h3 id="mix-title">Микшер</h3>
+      <label>Озвучка, % <input type="number" id="mix-voice" min="0" max="150" value="100"></label>
+      <div id="mix-rows"></div>
+      <p>Время отсчитывается от начала ролика. Повтор заполняет остаток ролика. Плавность задаёт длительность входа и выхода в секундах.</p>
+      <button class="btn" id="mix-listen">Прослушать микс</button>
+      <button class="btn primary" id="mix-save">Сохранить для сборки</button>
+      <audio controls hidden id="mix-player"></audio>
+    </fieldset>
+    <p role="status" id="mix-status"></p>
+  </article>
   <article class="card" data-pages="voice">
     <h2>AI Voice Studio · OpenRouter</h2>
     <fieldset id="tts-tools">
@@ -1340,6 +1378,127 @@ imageField('use').onclick=()=>{
   chooseFirst(imageAsset);
 };
 
+const mx=id=>$('#mix-'+id);
+let mixState, mixDirty=false, mixSeed=null, mixURL='';
+function clearMixPreview(){
+  const player=mx('player');
+  player.pause(); player.hidden=true; player.removeAttribute('src');
+  if(mixURL)URL.revokeObjectURL(mixURL);
+  mixURL='';
+}
+function mixChange(){
+  clearMixPreview();
+  mixDirty=true;
+  mx('status').textContent='Есть несохранённые изменения';
+}
+function mixSource(){
+  const f=mixState.files.find(f=>f.id===mx('library').value);
+  if(f)mx('source').src=f.url;else mx('source').removeAttribute('src');
+  mx('source').hidden=!f;
+}
+function mixLibrary(selected){
+  const list=mx('library');
+  list.replaceChildren(...mixState.files.map(f=>new Option(f.name+' · '+Number(f.seconds).toFixed(1)+' с',f.id)));
+  if(selected && mixState.files.some(f=>f.id===selected))list.value=selected;
+  mixSource();
+}
+function mixRows(){
+  const rows=mx('rows');
+  rows.replaceChildren();
+  mx('voice').value=mixState.mix.voice;
+  mixState.mix.tracks.forEach((track,i)=>{
+    const row=document.createElement('div'), title=document.createElement('strong');
+    row.className='mix-track';
+    title.textContent=mixState.files.find(f=>f.id===track.id)?.name || 'Файл отсутствует';
+    row.append(title);
+    for(const [key,name,max] of [['start','Старт, с',450],['volume','Уровень, %',150],['fade','Плавность, с',10],['loop','Повтор']]){
+      const label=document.createElement('label'), el=document.createElement('input');
+      if(key==='loop'){el.type='checkbox';el.checked=track.loop;}
+      else {el.type='number';el.min=0;el.max=max;el.step='any';el.value=track[key];}
+      el.oninput=()=>{track[key]=key==='loop'?el.checked:el.valueAsNumber;mixChange();};
+      label.append(name,el);row.append(label);
+    }
+    const remove=document.createElement('button');
+    remove.className='btn';remove.textContent='Убрать';
+    remove.onclick=()=>{mixState.mix.tracks.splice(i,1);mixChange();mixRows();};
+    row.append(remove);rows.append(row);
+  });
+}
+function renderMixer(data){
+  mx('title').textContent='Микшер · '+data.job.format.duration+' с';
+  clearMixPreview();
+  if(!mixDirty){mixState=data.mixer;mixLibrary(mx('library').value);mixRows();}
+}
+function mixAdd(loop){
+  if(!mx('library').value || mixState.mix.tracks.length>=9){
+    mx('status').textContent='Выберите файл. Максимум девять дорожек.';return;
+  }
+  mixState.mix.tracks.push({id:mx('library').value,start:0,volume:loop?20:65,loop,fade:loop?0.5:0});
+  mixChange();mixRows();
+}
+async function mixRun(fn){
+  if(busy || !mixState)return;
+  setBusy(true);mx('status').textContent='Обработка…';
+  try{mx('status').textContent=await fn();}
+  catch(e){mx('status').textContent=e.message;}
+  finally{setBusy(false);}
+}
+async function mixRequest(action,extra={}){
+  const url=new URL('/api/mixer',location.href);
+  url.search=location.search;
+  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action,...extra})});
+  if(!response.ok)throw Error((await response.json()).error);
+  if(action==='preview')return response.blob();
+  const data=await response.json();
+  if(action==='save'){mixState=data;mixDirty=false;}
+  else {mixState.files=data.files;mixLibrary(data.id);}
+}
+mx('library').onchange=mixSource;
+mx('bed').onclick=()=>mixAdd(true);
+mx('fx').onclick=()=>mixAdd(false);
+mx('voice').oninput=e=>{mixState.mix.voice=e.target.valueAsNumber;mixChange();};
+mx('file').onchange=e=>mixRun(async()=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file || file.size>16*1024*1024)throw Error('Выберите файл до 16 МБ');
+  const data=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',')[1]);
+    reader.onerror=()=>reject(Error('Не удалось прочитать файл'));
+    reader.readAsDataURL(file);
+  });
+  await mixRequest('import',{name:file.name,data});
+  return 'Файл добавлен. Выберите фон или эффект.';
+});
+mx('rates').onclick=()=>mixRun(async()=>{
+  mixSeed=null;mx('price').textContent='';
+  const models=(await api('/api/voice-models')).models;
+  mixSeed=models.find(m=>m.id==='bytedance-seed/seed-audio-1-5');
+  if(!mixSeed)throw Error('Seed Audio 1.5 с MP3 и открытым тарифом сейчас недоступна.');
+  mx('price').textContent=speechUSD(mixSeed.second)+' за секунду звука · '+speechUSD(mixSeed.char*1000)+' за 1000 символов · до '+mixSeed.limit+' символов';
+  return 'Сумма зависит от длительности ответа.';
+});
+mx('generate').onclick=()=>mixRun(async()=>{
+  const text=mx('prompt').value.trim();
+  if(!keyConfigured || !mixSeed || !text || Array.from(text).length>mixSeed.limit)
+    throw Error('Проверьте ключ OpenRouter, тариф и длину описания.');
+  if(!confirm(['Платная генерация Seed Audio 1.5 через OpenRouter?',mx('price').textContent,'Итог зависит от длительности ответа.',text].join('\n')))return 'Отменено';
+  await mixRequest('generate',{model:mixSeed.id,revision:mixSeed.revision,text,confirm:true});
+  return 'Звук сохранён в библиотеке. Добавьте его как фон или эффект.';
+});
+mx('listen').onclick=()=>mixRun(async()=>{
+  clearMixPreview();mx('source').pause();
+  const blob=await mixRequest('preview',{mix:mixState.mix,revision:mixState.revision});
+  mixURL=URL.createObjectURL(blob);
+  mx('player').src=mixURL;mx('player').hidden=false;
+  return mixDirty?'Микс готов к прослушиванию. Сохраните изменения для сборки.':'Микс готов к прослушиванию.';
+});
+mx('save').onclick=()=>mixRun(async()=>{
+  await mixRequest('save',{mix:mixState.mix,revision:mixState.revision});
+  return 'Микс сохранён. Пересоберите ролик, чтобы применить изменения.';
+});
+window.addEventListener('beforeunload',e=>{if(mixDirty){e.preventDefault();e.returnValue='';}});
+
 const tts=id=>$('#tts-'+id);
 let speechModels=[], speechData, newestTake='';
 const speechModel=()=>speechModels.find(m=>m.id===tts('model').value);
@@ -1466,7 +1625,7 @@ tts('run').onclick=()=>{
   });
 };
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', media:'Медиатека', settings:'Настройки'};
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', audio:'AI Audio Studio', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -1935,6 +2094,7 @@ async function loadState() {
   videoRevision = data.video_revision;
   renderProviders(data);
   renderSpeech(data);
+  renderMixer(data);
   renderLibrary(data);
   displayBoard(data);
   $('#from-scene').hidden = !data.plan;
@@ -2012,7 +2172,7 @@ async function loadState() {
 
 let busy = false;
 const actionIds = [
-  'tts-tools','image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'mix-tools','tts-tools','image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];

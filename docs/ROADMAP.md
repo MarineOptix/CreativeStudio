@@ -15,3 +15,5 @@ Visual references: project-local images, scene frame and reference assignments, 
 AI Image Studio supports OpenRouter image model discovery, provider rates, confirmed single-image generation and first-frame assignment. Live provider and browser verification remain pending.
 
 AI Voice Studio supports OpenRouter speech catalog and rate discovery, MP3 synthesis, take comparison and narration assignment to draft scenes or a whole draft. PCM-only models, live billing verification and full browser validation remain pending.
+
+AI Audio Studio supports local MP3/WAV import, optional OpenRouter Seed Audio 1.5 generation, looping beds and timed effects. Preview and export share FFmpeg filters. Live Seed billing and visual browser validation remain pending.
