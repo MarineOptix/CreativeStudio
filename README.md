@@ -146,3 +146,9 @@ Run node tests/panel_subtitles.js to check SRT formatting.
 ## Video timeline
 
 Open Видеомонтаж in an editable draft. Drag a scene on the time strip or use the arrow buttons. Click the strip to jump to the scene. Choose the source start in 0.1 second steps and the clip length in whole seconds (1–15). Preview the selected portion in the scene player. Select a cut or a fade through black or white on the incoming scene. Fades span 0.25 seconds on each side of the edit, preserve total duration and appear in the rendered export. Check fixed audio layer offsets and captions after rearranging scenes.
+
+## Shared media library
+
+Open Медиатека to browse local project clips, normalized image references, narration and sound layers. Search by project, filename, model, voice or prompt. The history filter reads available video logs and generation metadata. Earlier images may have no model or prompt. New images store those fields locally under references/.
+
+Select the destination project before copying an item. A copy does not change the active timeline. Save outstanding edits before reopening the project to select the copied file. Identical images reuse the existing gallery entry. Video filenames marked 480p or 1080p are preview-only for the 720p draft editor.

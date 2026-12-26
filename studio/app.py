@@ -34,6 +34,7 @@ import storyboard
 import visuals
 import image_studio
 import voice_studio
+import media_library
 import audio_studio
 import subtitles
 import base64
@@ -365,6 +366,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/media-library":
+            try:
+                self._json(200, dict(selected=selected.parent.name, items=media_library.index(catalog(), media_url)))
+            except (OSError, ValueError):
+                self._json(409, {"error": "Файлы изменились. Обновите медиатеку."})
+            return
         if parsed.path == "/api/subtitle-models":
             try:
                 self._json(200, {"models": subtitles.catalog()})
@@ -428,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -438,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
+                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
@@ -448,11 +455,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/subtitles":
+                    if parsed.path == "/api/media-reuse":
+                        name = media_library.reuse(catalog(), selected, payload.get("id"))
+                        self._json(200, dict(name=name))
+                    elif parsed.path == "/api/subtitles":
                         try:
                             action = payload.get("action")
                             if action == "save":
