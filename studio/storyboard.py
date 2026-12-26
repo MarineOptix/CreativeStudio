@@ -30,6 +30,7 @@ def inspect(path, job, plan):
     for item, clip in zip(plan["scenes"], job["timeline"]):
         scenes.append(dict(id=item["id"], duration=item["duration"],
                            prompt=video.full_prompt(plan, item),
+                           offset=clip.get("source_in", 0), transition=clip.get("transition", "cut"),
                            take=clip["source"].split("/")[-1]))
     voice = job.get("voiceover") or {}
     return dict(revision=revision(path), scenes=scenes, narration=voice.get("text", ""),
@@ -81,8 +82,14 @@ def save(path, body):
         default = code + "-720p.mp4"
         take = row.get("take") or default
         source = "generated/" + default if take == default else choose(path, "generated", take, ".mp4")
+        offset = row.get("offset", 0)
+        transition = row.get("transition", "cut")
+        if type(offset) not in (int, float) or not 0 <= offset <= 3600 or round(offset, 1) != offset:
+            raise ValueError("Начало фрагмента задаётся в десятых долях секунды от 0 до 3600")
+        if transition not in ("cut", "black", "white"):
+            raise ValueError("Неизвестный переход")
         clips.append(dict(id=code, kind="video", start=time, end=time + seconds,
-                          source=source, source_in=0, source_out=seconds,
+                          source=source, source_in=offset, source_out=offset + seconds, transition=transition,
                           crop=dict(x=0, y=0, w=720, h=1280)))
         time += seconds
     text = body.get("narration", "")

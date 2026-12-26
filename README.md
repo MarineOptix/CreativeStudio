@@ -142,3 +142,7 @@ Run `node tests/panel_audio.js` for the mixer interface checks.
 Enter timed captions manually or assign a project WAV in audio/ (up to 24 MiB and 450 seconds). Load Whisper rates and confirm to send the narration to OpenRouter. Review segment times, text and styling before saving. Download SRT locally or rebuild to burn in saved captions. The local audio/subtitles.json override supports 80 cues of up to 240 characters each. Check and save again after narration or duration changes.
 
 Run node tests/panel_subtitles.js to check SRT formatting.
+
+## Video timeline
+
+Open Видеомонтаж in an editable draft. Drag a scene on the time strip or use the arrow buttons. Click the strip to jump to the scene. Choose the source start in 0.1 second steps and the clip length in whole seconds (1–15). Preview the selected portion in the scene player. Select a cut or a fade through black or white on the incoming scene. Fades span 0.25 seconds on each side of the edit, preserve total duration and appear in the rendered export. Check fixed audio layer offsets and captions after rearranging scenes.
