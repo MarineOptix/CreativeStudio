@@ -252,6 +252,13 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 .sub-line.speaking{background:#33997b40}
 #sub-rows{max-height:52vh;overflow:auto}
 @media(max-width:800px){.sub-line{grid-template-columns:repeat(3,1fr)}.sub-line input:nth-child(4){grid-column:span 2}}
+#cut-strip span[draggable=true]{cursor:grab;outline-offset:-2px;white-space:nowrap}
+#cut-strip span:is(:focus,.drop){outline:2px solid #74ebcf}
+#cut-list .trim{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px}
+.trim input[type=number]{width:90px}
+.trim input[type=range]{width:100%;accent-color:#58d4bc}
+.trim output{font-size:13px}
+.trim output.warn{color:#ffac81}
 </style>
 </head>
 <body>
@@ -374,6 +381,7 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <div id="cut-strip"></div>
     <fieldset id="board-edit" hidden>
       <p class="small muted">Для монтажа используйте 720p · 9:16. Повторная генерация добавляет дубль. Выберите его в списке и сохраните монтаж.</p>
+      <p>Перетащите сцену на шкале или используйте стрелки. Нажмите на сцену для перехода к её настройкам. Переход занимает по 0,25 с с каждой стороны склейки.</p>
       <div id="cut-list"></div>
       <button class="btn ghost" id="add-cut">+ Добавить сцену</button>
       <h2 style="margin-top:24px">Озвучка всего ролика</h2>
@@ -1796,7 +1804,7 @@ tts('run').onclick=()=>{
   });
 };
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Раскадровка', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', audio:'AI Audio Studio', subs:'AI Subtitles', media:'Медиатека', settings:'Настройки'};
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Видеомонтаж', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', audio:'AI Audio Studio', subs:'AI Subtitles', media:'Медиатека', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -2112,6 +2120,13 @@ function boardTiming() {
 function acceptTiming(timing) {
   return !timing?.warning || confirm(timing.label+' Продолжить сборку?');
 }
+function moveCut(rows,from,to){
+  if(!Number.isInteger(from) || !Number.isInteger(to) || from===to ||
+     from<0 || to<0 || from>=rows.length || to>=rows.length)return;
+  rows.splice(to,0,rows.splice(from,1)[0]);
+  changedBoard();drawCuts();
+}
+let draggedCut=null;
 function updateStrip(rows) {
   let total = 0;
   const strip = $('#cut-strip');
@@ -2120,6 +2135,21 @@ function updateStrip(rows) {
     const tag = document.createElement('span');
     tag.style.flex = row.duration;
     tag.textContent = (i+1) + ' · ' + row.duration + ' с';
+    if(board && rows===board.scenes){
+      tag.draggable=true;tag.tabIndex=0;
+      tag.setAttribute('role','button');
+      tag.title=total+'–'+(total+row.duration)+' с · '+(row.take || 'Основной дубль');
+      tag.onclick=()=>$('#cut-list').children[i].scrollIntoView({block:'center'});
+      tag.onkeydown=e=>{if(e.key==='Enter')tag.click();};
+      tag.ondragstart=e=>{draggedCut=i;e.dataTransfer.setData('text/plain',String(i));};
+      tag.ondragend=()=>{draggedCut=null;};
+      tag.ondragover=e=>{if(draggedCut!==null){e.preventDefault();tag.classList.add('drop');}};
+      tag.ondragleave=()=>tag.classList.remove('drop');
+      tag.ondrop=e=>{
+        e.preventDefault();tag.classList.remove('drop');
+        const from=draggedCut;draggedCut=null;moveCut(rows,from,i);
+      };
+    }
     strip.append(tag);
     const stamp = document.getElementById('stamp-' + i);
     if (stamp) stamp.textContent = total + '–' + (total+row.duration) + ' с';
@@ -2146,11 +2176,8 @@ function drawCuts() {
     input.oninput = () => { row.prompt = input.value; changedBoard(); };
     for(let n=1;n<=15;n++) duration.add(new Option(n+' с',n));
     duration.value = row.duration;
-    duration.onchange = () => { row.duration = Number(duration.value); changedBoard(); updateStrip(board.scenes); };
-    const move = j => {
-      board.scenes.splice(j,0,board.scenes.splice(i,1)[0]);
-      changedBoard(); drawCuts();
-    };
+    duration.onchange = () => { row.duration = Number(duration.value); refreshTrim(); changedBoard(); updateStrip(board.scenes); };
+    const move = j => moveCut(board.scenes,i,j);
     up.disabled = i === 0;
     down.disabled = i === board.scenes.length-1;
     up.onclick = () => move(i-1);
@@ -2172,8 +2199,42 @@ function drawCuts() {
       if (file) video.src = file.url;
       else {video.pause();video.removeAttribute('src');}
     };
-    preview();
-    take.onchange = () => {row.take = take.value;changedBoard();preview();};
+    const trim=document.createElement('div');
+    trim.className='trim';
+    trim.innerHTML='<label>Начало, с <input type="number" min="0" max="3600" step="0.1"></label>'+
+      '<label>Вход <select class="select"><option value="cut">Склейка</option><option value="black">Через чёрный</option><option value="white">Через белый</option></select></label>'+
+      '<output></output><input type="range" min="0" step="0.1" aria-label="Начало фрагмента">';
+    card.lastElementChild.append(trim);
+    const [offset,slider]=trim.querySelectorAll('input'),transition=trim.querySelector('select'),note=trim.querySelector('output');
+    row.offset??=0;
+    offset.value=row.offset;
+    transition.value=row.transition || 'cut';
+    transition.parentElement.hidden=i===0;
+    transition.onchange=()=>{row.transition=transition.value;changedBoard();};
+    function refreshTrim(){
+      const known=!video.hidden && Number.isFinite(video.duration);
+      slider.disabled=!known;
+      slider.max=known?Math.min(3600,Math.max(0,Math.floor((video.duration-row.duration)*10)/10)):3600;
+      slider.value=row.offset;
+      const end=row.offset+row.duration;
+      const bad=known && end>video.duration+0.04;
+      note.classList.toggle('warn',bad);
+      note.textContent=row.offset.toFixed(1)+'–'+end.toFixed(1)+' с'+(bad?' · за пределами дубля':'');
+      offset.setCustomValidity(bad?'Сократите фрагмент или сдвиньте начало':'');
+      if(known)video.currentTime=Math.min(row.offset,video.duration);
+    }
+    function seek(value){
+      if(!Number.isFinite(value))return;
+      row.offset=Math.min(3600,Math.max(0,Math.round(value*10)/10));
+      offset.value=row.offset;refreshTrim();changedBoard();
+    }
+    slider.oninput=()=>seek(slider.valueAsNumber);
+    offset.onchange=()=>seek(offset.valueAsNumber);
+    video.onloadedmetadata=refreshTrim;
+    video.onplay=()=>{if(video.currentTime<row.offset || video.currentTime>=row.offset+row.duration)video.currentTime=row.offset;};
+    video.ontimeupdate=()=>{if(video.currentTime>=row.offset+row.duration)video.pause();};
+    preview();refreshTrim();
+    take.onchange = () => {row.take = take.value;preview();seek(0);};
     generate.onclick = async () => {
       if (busy) return;
       if (boardDirty && !await saveBoard(false)) return;
@@ -2228,6 +2289,8 @@ $('#add-cut').onclick = () => {
 };
 async function saveBoard(render) {
   if (busy || !board) return false;
+  const invalid=$('#cut-list input:invalid');
+  if(invalid){invalid.reportValidity();$('#board-result').textContent='Проверьте границы фрагмента';return false;}
   if (render && !acceptTiming(boardTiming())) return false;
   if (promptDirty && !confirm('Несохранённые изменения в редакторе промпта будут сброшены. Продолжить?')) return false;
   setBusy(true);

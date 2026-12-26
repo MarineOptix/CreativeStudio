@@ -293,7 +293,14 @@ def build(job_path: Path, ffmpeg: str, out_override: str | None,
     sound_inputs, audio_filter = filters(base, job, read_mix(base)[0], 1 + len(overlay_paths))
     inputs += sound_inputs
 
-    filter_parts = [f"[0:v]fps={fps},format=yuv420p[base0]"]
+    video_filters = [f"fps={fps}", "format=yuv420p"]
+    for clip in entries[1:]:
+        color = clip.get("transition", "cut")
+        if color in ("black", "white"):
+            point = float(clip["start"])
+            video_filters.extend([f"fade=t=out:st={point-0.25}:d=0.25:color={color}:enable='lt(t,{point})'",
+                                  f"fade=t=in:st={point}:d=0.25:color={color}:enable='gte(t,{point})'"])
+    filter_parts = ["[0:v]" + ",".join(video_filters) + "[base0]"]
     last = "base0"
     for i, (_, enable) in enumerate(overlay_paths):
         nxt = f"base{i + 1}"

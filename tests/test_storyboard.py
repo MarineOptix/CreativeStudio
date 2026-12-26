@@ -78,6 +78,21 @@ class BoardTests(unittest.TestCase):
             board.save(self.job, self.body)
         self.assertEqual(original, board.revision(self.job))
 
+    def test_timeline(self):
+        row = self.body["scenes"][0]
+        for offset in (-1, 0.01, float("nan")):
+            row.update(offset=offset)
+            with self.assertRaises(ValueError):
+                board.save(self.job, self.body)
+        row.update(offset=0.5, transition="black", duration=3)
+        self.body["scenes"].insert(0, dict(duration=2, prompt="Sea"))
+        board.save(self.job, self.body)
+        clip = self.read()["timeline"][1]
+        self.assertEqual((clip["start"], clip["end"], clip["source_in"], clip["source_out"]), (2, 5, .5, 3.5))
+        saved = board.inspect(self.job, self.read(), board.video.load_plan(self.plan))
+        self.assertEqual(saved["scenes"][1]["transition"], "black")
+        self.assertEqual(saved["scenes"][1]["offset"], .5)
+
     def test_legacy_protected(self):
         job = self.read()
         job["overlays"] = [{"source": "title.png"}]

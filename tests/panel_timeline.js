@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const html=require('node:fs').readFileSync(__dirname+'/../studio/panel.html','utf8');
+let edits=0;
+const move=new Function('changedBoard','drawCuts',html.slice(html.indexOf('function moveCut('),html.indexOf('let draggedCut='))+'return moveCut;')(()=>edits++,()=>{});
+const rows=[{id:'one',offset:1.2},{id:'two'},{id:'three'}];
+move(rows,0,2);
+assert.deepEqual(rows.map(x=>x.id),['two','three','one']);
+assert.equal(rows[2].offset,1.2);
+move(rows,null,1);
+move(rows,2,3);
+assert.equal(edits,1);
+console.log('Timeline checks passed');
