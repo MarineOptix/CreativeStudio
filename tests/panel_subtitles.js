@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const html = require('node:fs').readFileSync(__dirname + '/../studio/panel.html', 'utf8');
+const code = html.split('<script>')[1].split('</script>')[0];
+new Function(code);
+const format = new Function(code.slice(code.indexOf('function subTime('), code.indexOf("sub('export').onclick")) + 'return makeSrt;')();
+const row = {start: 0.125, end: 61.5, text: 'Порт'};
+assert.equal(format([row], 62), '1\r\n00:00:00,125 --> 00:01:01,500\r\nПорт\r\n');
+assert.throws(() => format([row, row], 62));
+assert.throws(() => format([row], 60));
+console.log('Subtitle checks passed');

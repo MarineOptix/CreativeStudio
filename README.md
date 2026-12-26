@@ -136,3 +136,9 @@ Select a library item and add it as a looping background or a one-shot effect. C
 Preview runs locally in FFmpeg. Save the mix and rebuild the video to hear it in the export. Remove all layers and set narration to 100% to restore the original sound. The local mix and converted files live in the project's ignored audio/layers directory. Removing a layer leaves its file available.
 
 Run `node tests/panel_audio.js` for the mixer interface checks.
+
+## AI Subtitles
+
+Enter timed captions manually or assign a project WAV in audio/ (up to 24 MiB and 450 seconds). Load Whisper rates and confirm to send the narration to OpenRouter. Review segment times, text and styling before saving. Download SRT locally or rebuild to burn in saved captions. The local audio/subtitles.json override supports 80 cues of up to 240 characters each. Check and save again after narration or duration changes.
+
+Run node tests/panel_subtitles.js to check SRT formatting.
