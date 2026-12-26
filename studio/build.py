@@ -179,18 +179,24 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont
     return lines
 
 
-def render_caption(text: str, w: int, h: int, dst: Path) -> None:
-    font = ImageFont.truetype(str(FONT_BOLD), CAPTION_FONT_SIZE)
+def render_caption(text: str, w: int, h: int, dst: Path, style=None) -> None:
+    size = max(12, round(style["size"] * w / 720)) if style else CAPTION_FONT_SIZE
+    font = ImageFont.truetype(str(FONT_BOLD), size)
     image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    lines = wrap_text(draw, text, font, CAPTION_MAX_WIDTH)
-    line_height = CAPTION_FONT_SIZE + 14
+    lines = wrap_text(draw, text, font, int(w * .85) if style else CAPTION_MAX_WIDTH)
+    line_height = size + 14
     block_height = line_height * len(lines)
     top = h - CAPTION_BOTTOM_MARGIN - block_height
+    color = "white"
+    if style:
+        color = style["color"]
+        fraction = {"upper": .22, "middle": .50, "lower": .76}[style["position"]]
+        top = max(0, min(h - block_height, round(h * fraction - block_height / 2)))
     for index, line in enumerate(lines):
         center_y = top + line_height * index + line_height // 2
         draw.text((w / 2, center_y), line, font=font, anchor="mm",
-                  fill=(255, 255, 255, 255), stroke_width=4,
+                  fill=color, stroke_width=4,
                   stroke_fill=(0, 0, 0, 235))
     image.save(dst)
 
@@ -257,11 +263,13 @@ def build(job_path: Path, ffmpeg: str, out_override: str | None,
     # Caption and badge overlays.
     overlay_inputs: list[list[str]] = []
     overlay_paths: list[tuple[Path, str | None]] = []
-    for index, cap in enumerate(job.get("captions", [])):
+    import subtitles
+    captions, style = subtitles.for_render(base, job)
+    for index, cap in enumerate(captions):
         cap_png = cap_dir / f"caption_{index:02d}.png"
-        render_caption(cap["text"], w, h, cap_png)
+        render_caption(cap["text"], w, h, cap_png, style)
         overlay_paths.append(
-            (cap_png, f"enable='between(t,{float(cap['start'])},{float(cap['end'])})'")
+            (cap_png, f"enable='gte(t,{float(cap['start'])})*lt(t,{float(cap['end'])})'")
         )
     for item in job.get("overlays", []):
         overlay_file = resolve(base, item["source"])

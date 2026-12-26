@@ -35,6 +35,7 @@ import visuals
 import image_studio
 import voice_studio
 import audio_studio
+import subtitles
 import base64
 import director
 import key_store
@@ -194,6 +195,9 @@ def state_payload(selected=None) -> dict:
     selected = selected or JOB_PATH
     ov.load_local_env()
     job = load_json(selected)
+    subtitle_state = subtitles.state(selected.parent, job)
+    audio = subtitles.narration(selected.parent, job)
+    subtitle_state.update(url=media_url(audio) if audio else "", seconds=audio_seconds(audio) if audio else None)
     brand_dir = ROOT / "brands" / job["brand"]
     brand = load_json(brand_dir / "brand.json")
     output = (selected.parent / job["output"]).resolve()
@@ -253,7 +257,8 @@ def state_payload(selected=None) -> dict:
         "missing": missing_inputs(selected, job),
         "sheet_url": media_url(sheet) if sheet.exists() else "",
         "timeline": job.get("timeline", []),
-        "captions": job.get("captions", []),
+        "captions": subtitle_state["rows"],
+        "subtitles": subtitle_state,
         "voiceover": job.get("voiceover"),
         "mixer": mixer_state(selected),
         "plan": plan,
@@ -360,6 +365,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/subtitle-models":
+            try:
+                self._json(200, {"models": subtitles.catalog()})
+            except Exception:
+                self._json(502, {"error": "Тарифы Whisper недоступны"})
+            return
         if parsed.path == "/api/voice-models":
             try:
                 self._json(200, {"models": voice_studio.catalog()})
@@ -417,7 +428,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -427,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
+                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
@@ -437,11 +448,25 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/mixer":
+                    if parsed.path == "/api/subtitles":
+                        try:
+                            action = payload.get("action")
+                            if action == "save":
+                                result = subtitles.save(selected.parent, load_json(selected), payload)
+                            elif action == "transcribe":
+                                result = subtitles.transcribe(selected.parent, load_json(selected), payload)
+                            else:
+                                raise ValueError("Неизвестная операция")
+                            self._json(200, result)
+                        except ValueError:
+                            raise
+                        except Exception:
+                            self._json(502, {"error": "Ошибка субтитров. После запроса проверьте расходы OpenRouter."})
+                    elif parsed.path == "/api/mixer":
                         try:
                             result = audio_studio.action(selected, load_json(selected), payload)
                             if isinstance(result, bytes):
