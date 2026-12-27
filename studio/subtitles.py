@@ -134,7 +134,12 @@ def transcribe(base, job, body):
         if body["language"] not in ("ru", "en", "es", "de", "fr", "it", "pt", "hi", "id"):
             raise ValueError("Недопустимый язык")
         payload["language"] = body["language"]
+    import budget
+    with wave.open(str(path)) as wav:
+        estimate = wav.getnframes() / wav.getframerate() * model["rate"]
+    ticket = budget.begin("Субтитры", model["id"], estimate)
     _, data = ov.http_json("POST", ov.API_BASE + "/audio/transcriptions", key, payload, timeout=100)
+    budget.finish(ticket, data)
     rows = []
     duration = job["format"]["duration"]
     for part in data.get("segments") or []:

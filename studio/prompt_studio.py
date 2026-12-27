@@ -40,11 +40,14 @@ def generate(body, *, instruction=None):
     key = os.getenv("OPENROUTER_API_KEY")
     if not key:
         raise ValueError("Не задан OPENROUTER_API_KEY")
+    import budget
+    ticket = budget.begin("Режиссёр" if instruction else "Промпт", model)
     result = request("POST", API_BASE + "/chat/completions", key=key, payload={
         "model": model, "max_tokens": 1600,
         "messages": [{"role": "system", "content": (instruction or TASKS[task]) +
                       " Return only the deliverable. Do not invent product claims."},
                      {"role": "user", "content": brief.strip()}]})
+    budget.finish(ticket, result)
     choices = result.get("choices") or []
     choice = choices[0] if choices else {}
     text = (choice.get("message") or {}).get("content")

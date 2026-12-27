@@ -74,12 +74,16 @@ def preview(job, data, payload):
         raise ValueError("Проверьте текст и голос, затем обновите проект")
     out = job.parent / "audio" / f"preview-{uuid4().hex}.wav"
     out.parent.mkdir(exist_ok=True)
+    import budget
     if provider != "gemini":
+        if provider != "windows":
+            budget.begin("Пробная озвучка", provider)
         backends.render(provider, text, out, config["voice"])
         return out
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise ValueError("Не задан GEMINI_API_KEY")
+    budget.begin("Пробная озвучка", speech.DEFAULT_MODEL)
     speech.synthesize(text, out, model=speech.DEFAULT_MODEL, voice=config["voice"],
                       instruction="", key=key,
                       base_url=os.getenv("GEMINI_BASE_URL") or speech.DEFAULT_BASE)

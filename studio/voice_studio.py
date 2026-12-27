@@ -89,6 +89,9 @@ def synthesize(path, body, *, layer=False):
     target = folder(path) / ("tts-" + uuid4().hex + ".wav")
     req = urllib.request.Request(ov.API_BASE + "/audio/speech", json.dumps(payload).encode(),
                                  {"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    import budget
+    estimate = model["char"] * len(payload["input"]) if not model["second"] else None
+    budget.begin("Звук" if layer else "Озвучка", model["id"], estimate)
     with urllib.request.urlopen(req, timeout=180) as response:
         raw = response.read(32 * 1024 * 1024 + 1)
     if not 0 < len(raw) <= 32 * 1024 * 1024:

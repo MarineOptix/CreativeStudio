@@ -112,7 +112,10 @@ def generate(job, body):
         if not model["reference"]:
             raise ValueError("Модель не поддерживает ориентиры")
         payload.update(visuals.inputs({"references":[body["reference"]]}, job.parent))
+    import budget
+    ticket = budget.begin("Изображение", model["id"])
     result = call("POST", "", payload)
+    budget.finish(ticket, result)
     cost = (result.get("usage") or {}).get("cost")
     try:
         raw = base64.b64decode(result["data"][0]["b64_json"], validate=True)
