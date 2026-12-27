@@ -35,6 +35,7 @@ import visuals
 import image_studio
 import voice_studio
 import media_library
+import budget
 import audio_studio
 import subtitles
 import base64
@@ -366,6 +367,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._json(500, {"error": str(exc)})
             return
+        if parsed.path == "/api/budget":
+            try:
+                self._json(200, budget.summary(selected))
+            except Exception:
+                self._json(500, {"error": "Не удалось прочитать бюджет"})
+            return
         if parsed.path == "/api/media-library":
             try:
                 self._json(200, dict(selected=selected.parent.name, items=media_library.index(catalog(), media_url)))
@@ -435,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
         selected = self.select_job(parsed)
         if selected is None:
             return
-        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
+        if parsed.path in ("/api/providers", "/api/speech-preview", "/api/write", "/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse", "/api/budget"):
             if self.headers.get_content_type() != "application/json" or (
                     self.headers.get("Origin") and
                     self.headers["Origin"] != "http://" + self.headers.get("Host", "")):
@@ -445,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(409, {"error": "Studio busy"})
                 return
             try:
-                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
+                if parsed.path in ("/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse", "/api/budget"):
                     if (self.client_address[0] != "127.0.0.1" or
                             self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}",
                                                              f"localhost:{self.server.server_port}")):
@@ -455,11 +462,13 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Слишком большой файл")
                 payload = self._read_json()
                 ov.load_local_env()
-                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse"):
+                if parsed.path in ("/api/jobs", "/api/brands", "/api/storyboard", "/api/director", "/api/director-project", "/api/video-model", "/api/visuals", "/api/image-generate", "/api/voice-take", "/api/voice-assign", "/api/mixer", "/api/subtitles", "/api/media-reuse", "/api/budget"):
                     if self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                         self._json(403, {"error": "Local panel only"})
                         return
-                    if parsed.path == "/api/media-reuse":
+                    if parsed.path == "/api/budget":
+                        self._json(200, budget.update(selected, payload))
+                    elif parsed.path == "/api/media-reuse":
                         name = media_library.reuse(catalog(), selected, payload.get("id"))
                         self._json(200, dict(name=name))
                     elif parsed.path == "/api/subtitles":
@@ -468,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
                             if action == "save":
                                 result = subtitles.save(selected.parent, load_json(selected), payload)
                             elif action == "transcribe":
-                                result = subtitles.transcribe(selected.parent, load_json(selected), payload)
+                                result = budget.run(selected, subtitles.transcribe, selected.parent, load_json(selected), payload)
                             else:
                                 raise ValueError("Неизвестная операция")
                             self._json(200, result)
@@ -478,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
                             self._json(502, {"error": "Ошибка субтитров. После запроса проверьте расходы OpenRouter."})
                     elif parsed.path == "/api/mixer":
                         try:
-                            result = audio_studio.action(selected, load_json(selected), payload)
+                            result = budget.run(selected, audio_studio.action, selected, load_json(selected), payload)
                             if isinstance(result, bytes):
                                 self._send(200, result, "audio/mpeg")
                             else:
@@ -491,7 +500,7 @@ class Handler(BaseHTTPRequestHandler):
                             self._json(502, {"error": "Ошибка аудио. Проверьте файл и FFmpeg. После запроса Seed проверьте расходы перед повтором."})
                     elif parsed.path == "/api/voice-take":
                         try:
-                            take = voice_studio.synthesize(selected, payload)
+                            take = budget.run(selected, voice_studio.synthesize, selected, payload)
                             self._json(200, {"name": take.name, "url": media_url(take),
                                              "seconds": audio_seconds(take), "speech": voice_studio.metadata(take)})
                         except ValueError:
@@ -503,7 +512,7 @@ class Handler(BaseHTTPRequestHandler):
                         self._json(200, {"ok": True})
                     elif parsed.path == "/api/image-generate":
                         try:
-                            result = image_studio.generate(selected, payload)
+                            result = budget.run(selected, image_studio.generate, selected, payload)
                         except RuntimeError as exc:
                             self._json(502, {"error": str(exc)})
                             return
@@ -516,7 +525,7 @@ class Handler(BaseHTTPRequestHandler):
                         self._json(200, select_video_model(selected, payload))
                     elif parsed.path == "/api/director":
                         try:
-                            self._json(200, director.propose(payload))
+                            self._json(200, budget.run(selected, director.propose, payload))
                         except RuntimeError as exc:
                             self._json(502, {"error": str(exc)})
                     elif parsed.path == "/api/director-project":
@@ -532,14 +541,14 @@ class Handler(BaseHTTPRequestHandler):
                         self._json(201, workspace.create(ROOT, parsed.path.split("/")[-1], payload))
                 elif parsed.path == "/api/write":
                     try:
-                        self._json(200, prompt_studio.generate(payload))
+                        self._json(200, budget.run(selected, prompt_studio.generate, payload))
                     except RuntimeError as exc:
                         self._json(502, {"error": str(exc)})
                 elif parsed.path == "/api/providers":
                     providers.save(selected, payload)
                     self._json(200, providers.describe(selected))
                 else:
-                    file = providers.preview(selected, load_json(selected), payload)
+                    file = budget.run(selected, providers.preview, selected, load_json(selected), payload)
                     self._json(200, {"url": media_url(file), "seconds": audio_seconds(file)})
             except (ValueError, SystemExit) as exc:
                 self._json(400, {"error": str(exc)})
@@ -631,6 +640,7 @@ class Handler(BaseHTTPRequestHandler):
                         "error": f"лимит ${max_usd:.2f} меньше оценки ${estimate_usd:.2f}"
                     })
                     return
+                budget.run(selected, budget.begin, "Видео", request["model"], estimate_usd)
                 ov.save_scene_prompt(path, scene_id, prompt)
                 result = run_script(
                     "openrouter_video.py", "submit", str(path),

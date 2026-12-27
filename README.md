@@ -152,3 +152,9 @@ Open Видеомонтаж in an editable draft. Drag a scene on the time strip
 Open Медиатека to browse local project clips, normalized image references, narration and sound layers. Search by project, filename, model, voice or prompt. The history filter reads available video logs and generation metadata. Earlier images may have no model or prompt. New images store those fields locally under references/.
 
 Select the destination project before copying an item. A copy does not change the active timeline. Save outstanding edits before reopening the project to select the copied file. Identical images reuse the existing gallery entry. Video filenames marked 480p or 1080p are preview-only for the 720p draft editor.
+
+## Project budget
+
+Open Бюджет to set optional cumulative USD and request limits for the current project. Blank limits are disabled. Zero stops new paid calls. A USD limit requires a positive fallback reserve. The panel checks the sum of confirmed charges, pending holds and the proposed estimate or fallback reserve before dispatch. A provider can charge more than the estimate. Use provider-side controls for a hard spending cap.
+
+The local audio/budget.json ledger starts with new panel requests. CLI calls, previous activity and other apps are outside its scope. The ledger contains timestamps, operation types, models and amounts, without prompts or credentials. Video, speech and other calls without reported usage stay pending. Failed attempts also count and keep their holds. Check provider activity and enter the actual amount manually, including zero for an unbilled attempt. Provider-reported charges cannot be edited. Limits are cumulative across sessions.

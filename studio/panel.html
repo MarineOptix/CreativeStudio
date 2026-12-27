@@ -267,6 +267,11 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
 #vault button{margin:6px 6px 0 0}
 #vault-controls{display:flex;flex-wrap:wrap;gap:8px}
 #vault-controls input{flex:1;min-width:140px}
+#budget-tools{border:none;padding:0;min-width:0}
+#budget-tools input{display:block;width:100%;margin:6px 0}
+#budget-log section{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #8795a744;overflow-wrap:anywhere}
+#budget-log span{flex:1;min-width:160px}
+#budget-meter{width:100%;accent-color:#58d4bc}
 </style>
 </head>
 <body>
@@ -516,6 +521,24 @@ body{background:#0b111c;--panel:#131e30;--yellow:#7ee6cf;--blue:#284464;--line:#
     <p role="status" id="tts-status"></p>
   </article>
   <article class="card full" data-pages="voice"><h2>Текст озвучки</h2><p id="voice-text"></p></article>
+  <article class="card full" data-pages="budget">
+    <h2>Бюджет проекта · USD</h2>
+    <p id="budget-summary"></p><progress id="budget-meter" hidden></progress>
+    <fieldset id="budget-tools">
+      <div class="mix-grid">
+        <label>Лимит расходов, $<input id="budget-limit" type="number" step="any" min="0" placeholder="Без лимита"></label>
+        <label>Резерв без оценки, $<input id="budget-reserve" type="number" step="any" min="0" placeholder="На один запрос"></label>
+        <label>Лимит запросов<input id="budget-count" type="number" min="0" placeholder="Без лимита"></label>
+      </div>
+      <p>Пустое поле снимает лимит. Ноль останавливает новые платные запросы. Для денежного лимита задайте резерв. Фактическая цена может превысить оценку.</p>
+      <button class="btn primary" id="budget-save">Сохранить лимиты</button>
+      <button class="btn" id="budget-refresh">Обновить</button>
+      <p id="budget-status" role="status"></p>
+      <h3>Журнал запросов</h3>
+      <p>Учитываются запросы из этой панели с момента установки модуля. После ошибки проверьте списание у провайдера. Если списания нет, укажите 0 при сверке.</p>
+      <div id="budget-log"></div>
+    </fieldset>
+  </article>
   <article class="card full" data-pages="media">
     <h2>Единая медиатека</h2>
     <div id="vault-controls">
@@ -1451,6 +1474,64 @@ imageField('use').onclick=()=>{
   chooseFirst(imageAsset);
 };
 
+const funds=id=>$('#budget-'+id);
+let budgetData=null, budgetSerial=0;
+function budgetSummary(s){
+  const money=n=>'$'+Number(n.toFixed(8));
+  return ['Подтверждено '+money(s.actual),'Резерв '+money(s.held),
+    s.limit==null?'Без денежного лимита':'Остаток '+money(s.limit-s.actual-s.held),
+    'Запросы '+s.rows.length+(s.count==null?'':' / '+s.count),
+    'К сверке '+s.rows.filter(r=>r.actual==null).length].join(' · ');
+}
+function budgetDraw(s){
+  budgetData=s;
+  funds('summary').textContent=budgetSummary(s);
+  for(const k of ['limit','count','reserve'])funds(k).value=s[k]??'';
+  const meter=funds('meter');
+  meter.hidden=!s.limit;meter.max=s.limit||1;meter.value=s.actual+s.held;
+  const list=funds('log');list.replaceChildren();
+  for(const row of [...s.rows].reverse()){
+    const item=document.createElement('section'), label=document.createElement('span');
+    label.textContent=[new Date(row.date).toLocaleString('ru'),row.kind,row.model,
+      row.actual==null?(row.estimate==null?'резерв ':'оценка ')+'$'+row.held:
+      (row.source==='api'?'API ':'вручную ')+'$'+row.actual].join(' · ');
+    item.append(label);
+    if(row.source!=='api'){
+      const button=document.createElement('button');button.className='btn small';button.textContent='Сверить';
+      button.onclick=()=>{
+        const value=prompt('Фактическое списание в USD за этот запрос',String(row.actual??''));
+        if(value==null)return;
+        const actual=Number(value.replace(',','.'));
+        if(!value.trim() || !Number.isFinite(actual) || actual<0){funds('status').textContent='Введите сумму в USD';return;}
+        budgetLoad({action:'settle',id:row.id,actual});
+      };
+      item.append(button);
+    }
+    list.append(item);
+  }
+}
+async function budgetLoad(change){
+  const ticket=++budgetSerial;
+  funds('status').textContent='Обновление…';
+  try{
+    const options=change?{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...change,revision:budgetData.revision})}:{};
+    const s=await api('/api/budget',options);
+    if(ticket!==budgetSerial)return;
+    budgetDraw(s);funds('status').textContent=change?'Сохранено':'';
+  }catch(e){if(ticket===budgetSerial)funds('status').textContent=e.message;}
+}
+funds('save').onclick=()=>{
+  if(!budgetData)return;
+  const body={action:'settings'};
+  for(const key of ['limit','count','reserve']){
+    const el=funds(key);if(!el.reportValidity())return;
+    body[key]=el.value===''?null:el.valueAsNumber;
+  }
+  budgetLoad(body);
+};
+funds('refresh').onclick=()=>budgetLoad();
+
 const vaultEl=id=>$('#vault-'+id);
 let vaultData=null, vaultLimit=18;
 function vaultFilter(items,project,type,query){
@@ -1896,7 +1977,7 @@ tts('run').onclick=()=>{
   });
 };
 
-const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Видеомонтаж', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', audio:'AI Audio Studio', subs:'AI Subtitles', media:'Медиатека', settings:'Настройки'};
+const sections = {home:'Обзор', projects:'Проекты', brands:'Бренды', director:'AI Director', prompt:'AI Prompt Studio', board:'Видеомонтаж', images:'AI Image Studio', visuals:'Референсы', video:'Видео и монтаж', voice:'AI Voice Studio', audio:'AI Audio Studio', subs:'AI Subtitles', media:'Медиатека', budget:'Бюджет', settings:'Настройки'};
 for (const [index, [key, title]] of Object.entries(sections).entries()) {
   const link = document.createElement('a');
   link.href = '#' + key;
@@ -1908,6 +1989,7 @@ for (const [index, [key, title]] of Object.entries(sections).entries()) {
 function showSection() {
   const key = location.hash.slice(1);
   const tab = Object.hasOwn(sections, key) ? key : 'home';
+  if (tab==='budget')budgetLoad();
   if (tab==='media')vaultLoad();
   if (tab==='images') imagePickers();
   if (tab==='video' && currentPlan && !catalogRequested) loadQuote(true).catch(()=>{});
@@ -2500,7 +2582,7 @@ async function loadState() {
 
 let busy = false;
 const actionIds = [
-  'sub-tools','mix-tools','tts-tools','image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
+  'budget-tools','sub-tools','mix-tools','tts-tools','image-tools','image-use','ref-tools','director-run','director-save','director-apply','director-models','board-edit','btn-rebuild', 'btn-check', 'btn-endcard', 'btn-refresh', 'btn-live-prices',
   'manage-keys','catalog','write-ai','from-scene','save-settings','speech-preview','use-template', ...Object.keys(providerFields).map(id => 'provider-' + id),
   'project','btn-save-prompt', 'btn-reset-prompt', 'btn-copy-prompt'
 ];
