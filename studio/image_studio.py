@@ -135,4 +135,14 @@ def generate(job, body):
         asset = visuals.store(job.parent, raw, filename, generated=True)
     except (ValueError, OSError):
         asset = None
+    if asset:
+        meta = visuals.folder(job.parent) / (asset + ".json")
+        try:
+            if not meta.is_symlink():
+                info = json.loads(meta.read_text(encoding="utf-8"))
+                if info.get("name") == filename:
+                    info.update(model=model["id"], prompt=prompt.strip(), cost=cost)
+                    meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        except (ValueError, OSError):
+            pass
     return dict(id=asset, original=original, size=size, cost=cost, model=model["id"])
